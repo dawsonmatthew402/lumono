@@ -1,0 +1,117 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to create or update (e.g. v0.1.0-preview)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release-windows-x64:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Resolve tag and version
+        id: meta
+        shell: pwsh
+        run: |
+          $tag = if ("${{ github.event_name }}" -eq "workflow_dispatch") { "${{ inputs.tag }}" } else { "${{ github.ref_name }}" }
+          $ver = $tag -replace '^v', ''
+          $prerelease = if ($ver -match '-') { "true" } else { "false" }
+          "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          "version=$ver" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          "prerelease=$prerelease" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          Write-Host "Tag: $tag  Version: $ver  Prerelease: $prerelease"
+
+      - name: Build deterministic Windows x64 release package
+        shell: pwsh
+        run: |
+          python package_release.py --version "${{ steps.meta.outputs.version }}"
+
+      - name: Smoke-test extracted installer and checksum verification
+        shell: pwsh
+        run: |
+          $ver = "${{ steps.meta.outputs.version }}"
+          $zip = "dist\lumono-$ver-windows-x64.zip"
+          $tmp = Join-Path $env:RUNNER_TEMP "lumono_release_smoke"
+          if (Test-Path $tmp) { Remove-Item $tmp -Recurse -Force }
+          $ext = Join-Path $tmp "extracted"
+          $inst = Join-Path $tmp "installed"
+          Expand-Archive -Path $zip -DestinationPath $ext -Force
+          $pkg = Join-Path $ext "lumono-$ver-windows-x64"
+          powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $pkg "install_lumono.ps1") -InstallDir $inst -SkipAssociation -IncludeExamples
+          if ($LASTEXITCODE -ne 0) { throw "Installer smoke test failed" }
+          powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $pkg "install_lumono.ps1") -InstallDir $inst -Verify
+          if ($LASTEXITCODE -ne 0) { throw "Installer verify smoke test failed" }
+          & (Join-Path $inst "lumono.cmd") (Join-Path $inst "examples\features\basics\basic.lum")
+          if ($LASTEXITCODE -ne 0) { throw "Installed lumono.cmd failed" }
+          powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $inst "uninstall_lumono.ps1") -InstallDir $inst
+          if ($LASTEXITCODE -ne 0) { throw "Uninstaller smoke test failed" }
+
+      - name: Generate release notes and publish GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $tag = "${{ steps.meta.outputs.tag }}"
+          $ver = "${{ steps.meta.outputs.version }}"
+          $zip = "dist\lumono-$ver-windows-x64.zip"
+          $sums = "dist\SHA256SUMS.txt"
+          $zipSha = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          $lumocSha = (Get-FileHash "lumoc.exe" -Algorithm SHA256).Hash.ToLowerInvariant()
+          $lumocBytes = (Get-Item "lumoc.exe").Length
+          $notesPath = Join-Path $env:RUNNER_TEMP "release_notes.md"
+
+          @"
+          ## Lumono $tag
+
+          Public preview of **Lumono** — a lightweight Python-like language with a self-hosted native compiler (``lumoc.lum``, zero LLVM/GCC/MSVC dependencies) and a self-hosted interpreter (``lumono_self.lum``).
+
+          ### Highlights
+          - **Byte-identical self-hosting fixed point**: ``lumoc.exe`` ($lumocBytes bytes) compiles ``lumoc.lum`` + ``runtime.lum`` to itself byte-for-byte.
+          - **6 native targets**: ``windows-x64`` (full language, PE32+ EXE & C-ABI DLL), plus phase-1 subset on ``windows-x86``, ``linux-x64``, ``linux-arm64``, ``android-x64``, and ``android-arm64``.
+          - **Verified baseline**: 486 regression tests, 44 runnable feature examples, reusable templates, and pure-Python cross-platform interpreter support.
+
+          ### Quick Install (Windows x64)
+          1. Download and extract ``lumono-$ver-windows-x64.zip``.
+          2. Double-click ``Install-Lumono.cmd`` (per-user install to ``%LOCALAPPDATA%\Programs\Lumono``, no administrator rights required; adds user PATH, registers ``.lum``, includes examples, and verifies SHA-256 checksums).
+          3. Open a new terminal and run ``lumoc.exe --targets``.
+
+          ### Checksums & Unsigned Binary Notice
+          This preview release is **not** signed with a commercial Authenticode code-signing certificate, so Windows SmartScreen may show an "Unknown publisher" warning. You can verify integrity independently:
+
+          - ``lumono-$ver-windows-x64.zip`` SHA-256: ``$zipSha``
+          - ``lumoc.exe`` SHA-256: ``$lumocSha``
+          - Recompile from source to verify the byte-identical self-hosting fixed point:
+            ``````bat
+            lumoc.exe lumoc.lum lumoc_check.exe runtime.lum
+            fc /b lumoc.exe lumoc_check.exe
+            ``````
+          "@ | Set-Content -Path $notesPath -Encoding utf8
+
+          $ghArgs = @(
+            "release", "create", $tag,
+            $zip, $sums,
+            "--title", "Lumono $tag (Windows x64)",
+            "--notes-file", $notesPath
+          )
+          if ("${{ steps.meta.outputs.prerelease }}" -eq "true") {
+            $ghArgs += "--prerelease"
+          }
+          gh @ghArgs
+          if ($LASTEXITCODE -ne 0) { throw "gh release create failed" }
