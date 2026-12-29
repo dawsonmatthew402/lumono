@@ -206,6 +206,12 @@ Start with [AI_GUIDE.md](AI_GUIDE.md) for a topic-indexed map of the repository.
 
 ---
 
+## Acknowledgments
+
+Read the author's acknowledgments and the story behind Lumono's name and open-source release in [ACKNOWLEDGMENTS.txt](ACKNOWLEDGMENTS.txt) (Chinese original).
+
+---
+
 ## License
 
 This project uses the **MIT + NO CLAUDE License (MITNC-1.0)** (SPDX: `LicenseRef-MITNC-1.0`). See [LICENSE](LICENSE) for the full text.

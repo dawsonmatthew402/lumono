@@ -45,6 +45,7 @@ BUNDLE_FILES = [
     "hello_world.lum",
     "selfhost_demo.lum",
     "README.md",
+    "ACKNOWLEDGMENTS.txt",
     "LICENSE",
     "DISCLAIMER.md",
     "THIRD_PARTY_NOTICES.md",
