@@ -11,6 +11,7 @@ tests/_build/
 tests/_build_examples/
 tests/_build_templates/
 tests/_check_build/
+**/_check_build/
 .lumono-cache/
 .lumono-build/
 .screenshots/
@@ -23,7 +24,7 @@ local-test/
 *.dylib
 *.obj
 *.o
-*.out
+/program.out
 *.apk
 *.aab
 *.idsig
