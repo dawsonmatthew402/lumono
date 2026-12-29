@@ -15,6 +15,18 @@ function Fail([string]$Message) {
     exit 1
 }
 
+function Get-Sha256Hex([string]$LiteralPath) {
+    $sha = [System.Security.Cryptography.SHA256]::Create()
+    $stream = [System.IO.File]::OpenRead($LiteralPath)
+    try {
+        $bytes = $sha.ComputeHash($stream)
+        return ([System.BitConverter]::ToString($bytes) -replace '-', '').ToLowerInvariant()
+    } finally {
+        $stream.Dispose()
+        $sha.Dispose()
+    }
+}
+
 function Resolve-ContainedPath([string]$RootFull, [string]$Rel) {
     if ([string]::IsNullOrWhiteSpace($Rel)) { return $null }
     if ($Rel.Contains([char]0) -or $Rel.Contains(':')) { return $null }
@@ -74,7 +86,7 @@ if ($Verify) {
             continue
         }
         try {
-            $actual = (Get-FileHash -Algorithm SHA256 -LiteralPath $full -ErrorAction Stop).Hash.ToLowerInvariant()
+            $actual = Get-Sha256Hex $full
         } catch {
             Write-Host "MISSING $rel"
             $verifyBad += 1
@@ -213,7 +225,7 @@ if (Test-Path -LiteralPath $oldManifestPath) {
 $checksums = [ordered]@{}
 foreach ($rel in ($installedFiles | Sort-Object -Unique)) {
     $full = Join-Path $InstallDir $rel
-    $checksums[$rel] = (Get-FileHash -Algorithm SHA256 -LiteralPath $full).Hash.ToLowerInvariant()
+    $checksums[$rel] = Get-Sha256Hex $full
 }
 
 $manifest = [ordered]@{
