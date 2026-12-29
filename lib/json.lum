@@ -1,0 +1,421 @@
+import { ok, err } from "./result.lum"
+import { join } from "./strings.lum"
+
+var j_src = ""
+var j_n = 0
+var j_pos = 0
+var j_err = ""
+var j_msg = ""
+var j_depth = 0
+
+fn j_slice(s, start, end) {
+  var a = start
+  var b = end
+  val n = len(s)
+  if a < 0 { a = 0 }
+  if b > n { b = n }
+  if b <= a { return "" }
+  var out = ""
+  var i = a
+  while i < b {
+    out += s[i]
+    i = i + 1
+  }
+  return out
+}
+
+fn j_bc(b) {
+  val c = j_slice(" ", 0, 1)
+  __store8(c, 16, b)
+  return c
+}
+
+fn j_err_set(code, msg) {
+  if j_err == "" {
+    j_err = code
+    j_msg = msg + " at byte " + str(j_pos)
+  }
+  return 0
+}
+
+fn j_ws() {
+  while j_pos < j_n {
+    val b = __load8(j_src, 16 + j_pos)
+    if b == 32 or b == 9 or b == 10 or b == 13 {
+      j_pos = j_pos + 1
+    } else {
+      return 0
+    }
+  }
+  return 0
+}
+
+fn j_hex_val(b) {
+  if b >= 48 and b <= 57 { return b - 48 }
+  if b >= 65 and b <= 70 { return b - 55 }
+  if b >= 97 and b <= 102 { return b - 87 }
+  return -1
+}
+
+fn j_hex4() {
+  var v = 0
+  var k = 0
+  while k < 4 {
+    if j_pos >= j_n { j_err_set("json.parse_error", "incomplete unicode escape"); return -1 }
+    val hv = j_hex_val(__load8(j_src, 16 + j_pos))
+    if hv < 0 { j_err_set("json.parse_error", "invalid hex digit in unicode escape"); return -1 }
+    v = v * 16 + hv
+    j_pos = j_pos + 1
+    k = k + 1
+  }
+  return v
+}
+
+fn j_utf8_cp(cp) {
+  if cp < 128 { return j_bc(cp) }
+  if cp < 2048 {
+    return j_bc(192 + (cp >> 6)) + j_bc(128 + (cp & 63))
+  }
+  if cp < 65536 {
+    return j_bc(224 + (cp >> 12)) + j_bc(128 + ((cp >> 6) & 63)) + j_bc(128 + (cp & 63))
+  }
+  return j_bc(240 + (cp >> 18)) + j_bc(128 + ((cp >> 12) & 63)) + j_bc(128 + ((cp >> 6) & 63)) + j_bc(128 + (cp & 63))
+}
+
+fn j_parse_string() {
+  j_pos = j_pos + 1
+  var parts = []
+  var run = j_pos
+  while j_pos < j_n {
+    val b = __load8(j_src, 16 + j_pos)
+    if b == 34 {
+      if j_pos > run { parts.push(j_slice(j_src, run, j_pos)) }
+      j_pos = j_pos + 1
+      return join(parts, "")
+    }
+    if b < 32 {
+      j_err_set("json.parse_error", "unescaped control byte in string")
+      return ""
+    }
+    if b == 92 {
+      if j_pos > run { parts.push(j_slice(j_src, run, j_pos)) }
+      j_pos = j_pos + 1
+      if j_pos >= j_n { j_err_set("json.parse_error", "unterminated escape"); return "" }
+      val e = __load8(j_src, 16 + j_pos)
+      j_pos = j_pos + 1
+      if e == 34 { parts.push("\"") }
+      elif e == 92 { parts.push("\\") }
+      elif e == 47 { parts.push("/") }
+      elif e == 98 { parts.push(j_bc(8)) }
+      elif e == 102 { parts.push(j_bc(12)) }
+      elif e == 110 { parts.push("\n") }
+      elif e == 114 { parts.push(j_bc(13)) }
+      elif e == 116 { parts.push("\t") }
+      elif e == 117 {
+        val cp1 = j_hex4()
+        if j_err != "" { return "" }
+        var cp = cp1
+        if cp1 >= 55296 and cp1 <= 56319 {
+          if j_pos + 2 > j_n { j_err_set("json.parse_error", "missing low surrogate"); return "" }
+          if __load8(j_src, 16 + j_pos) != 92 or __load8(j_src, 16 + j_pos + 1) != 117 {
+            j_err_set("json.parse_error", "high surrogate not followed by unicode escape")
+            return ""
+          }
+          j_pos = j_pos + 2
+          val cp2 = j_hex4()
+          if j_err != "" { return "" }
+          if cp2 < 56320 or cp2 > 57343 { j_err_set("json.parse_error", "invalid low surrogate"); return "" }
+          cp = 65536 + (cp1 - 55296) * 1024 + (cp2 - 56320)
+        } elif cp1 >= 56320 and cp1 <= 57343 {
+          j_err_set("json.parse_error", "unexpected lone low surrogate")
+          return ""
+        }
+        parts.push(j_utf8_cp(cp))
+      } else {
+        j_err_set("json.parse_error", "invalid escape character")
+        return ""
+      }
+      run = j_pos
+    } else {
+      j_pos = j_pos + 1
+    }
+  }
+  j_err_set("json.parse_error", "unclosed string")
+  return ""
+}
+
+fn j_is_digit(b) {
+  return b >= 48 and b <= 57
+}
+
+fn j_parse_number() {
+  val start = j_pos
+  var is_float = false
+  if __load8(j_src, 16 + j_pos) == 45 { j_pos = j_pos + 1 }
+  if j_pos >= j_n { j_err_set("json.parse_error", "incomplete number"); return 0 }
+  val b0 = __load8(j_src, 16 + j_pos)
+  if b0 == 48 {
+    j_pos = j_pos + 1
+    if j_pos < j_n and j_is_digit(__load8(j_src, 16 + j_pos)) {
+      j_err_set("json.parse_error", "leading zero in number")
+      return 0
+    }
+  } elif b0 >= 49 and b0 <= 57 {
+    while j_pos < j_n and j_is_digit(__load8(j_src, 16 + j_pos)) { j_pos = j_pos + 1 }
+  } else {
+    j_err_set("json.parse_error", "expected digit in number")
+    return 0
+  }
+  if j_pos < j_n and __load8(j_src, 16 + j_pos) == 46 {
+    is_float = true
+    j_pos = j_pos + 1
+    if j_pos >= j_n or not j_is_digit(__load8(j_src, 16 + j_pos)) {
+      j_err_set("json.parse_error", "expected digit after decimal point")
+      return 0
+    }
+    while j_pos < j_n and j_is_digit(__load8(j_src, 16 + j_pos)) { j_pos = j_pos + 1 }
+  }
+  if j_pos < j_n {
+    val ec = __load8(j_src, 16 + j_pos)
+    if ec == 101 or ec == 69 {
+      is_float = true
+      j_pos = j_pos + 1
+      if j_pos < j_n {
+        val sgn = __load8(j_src, 16 + j_pos)
+        if sgn == 43 or sgn == 45 { j_pos = j_pos + 1 }
+      }
+      if j_pos >= j_n or not j_is_digit(__load8(j_src, 16 + j_pos)) {
+        j_err_set("json.parse_error", "expected digit in exponent")
+        return 0
+      }
+      while j_pos < j_n and j_is_digit(__load8(j_src, 16 + j_pos)) { j_pos = j_pos + 1 }
+    }
+  }
+  val raw = j_slice(j_src, start, j_pos)
+  if not is_float {
+    var body_len = len(raw)
+    var off = 0
+    if __load8(raw, 16) == 45 { body_len = body_len - 1; off = 1 }
+    if body_len <= 18 {
+      var v = 0
+      var i = off
+      while i < len(raw) {
+        v = v * 10 + (__load8(raw, 16 + i) - 48)
+        i = i + 1
+      }
+      if off == 1 { v = -v }
+      return ["int", v]
+    }
+  }
+  return ["number", raw]
+}
+
+fn j_match_lit(w) {
+  var i = 0
+  while i < len(w) {
+    if j_pos + i >= j_n or __load8(j_src, 16 + j_pos + i) != __load8(w, 16 + i) {
+      j_err_set("json.parse_error", "invalid literal")
+      return false
+    }
+    i = i + 1
+  }
+  j_pos = j_pos + len(w)
+  return true
+}
+
+fn j_parse_array() {
+  if j_depth >= 128 { j_err_set("json.depth_exceeded", "nesting depth exceeds 128"); return 0 }
+  j_depth = j_depth + 1
+  j_pos = j_pos + 1
+  var out = []
+  j_ws()
+  if j_pos < j_n and __load8(j_src, 16 + j_pos) == 93 {
+    j_pos = j_pos + 1
+    j_depth = j_depth - 1
+    return ["array", out]
+  }
+  while j_err == "" {
+    val v = j_parse_val()
+    if j_err != "" { return 0 }
+    out.push(v)
+    j_ws()
+    if j_pos >= j_n { j_err_set("json.parse_error", "unclosed array"); return 0 }
+    val c = __load8(j_src, 16 + j_pos)
+    if c == 93 {
+      j_pos = j_pos + 1
+      j_depth = j_depth - 1
+      return ["array", out]
+    }
+    if c != 44 { j_err_set("json.parse_error", "expected comma or closing bracket in array"); return 0 }
+    j_pos = j_pos + 1
+    j_ws()
+    if j_pos < j_n and __load8(j_src, 16 + j_pos) == 93 {
+      j_err_set("json.parse_error", "trailing comma in array"); return 0
+    }
+  }
+  return 0
+}
+
+fn j_parse_object() {
+  if j_depth >= 128 { j_err_set("json.depth_exceeded", "nesting depth exceeds 128"); return 0 }
+  j_depth = j_depth + 1
+  j_pos = j_pos + 1
+  var pairs = []
+  j_ws()
+  if j_pos < j_n and __load8(j_src, 16 + j_pos) == 125 {
+    j_pos = j_pos + 1
+    j_depth = j_depth - 1
+    return ["object", pairs]
+  }
+  while j_err == "" {
+    j_ws()
+    if j_pos >= j_n or __load8(j_src, 16 + j_pos) != 34 {
+      j_err_set("json.parse_error", "expected string key in object")
+      return 0
+    }
+    val k = j_parse_string()
+    if j_err != "" { return 0 }
+    j_ws()
+    if j_pos >= j_n or __load8(j_src, 16 + j_pos) != 58 {
+      j_err_set("json.parse_error", "expected colon after object key"); return 0
+    }
+    j_pos = j_pos + 1
+    val v = j_parse_val()
+    if j_err != "" { return 0 }
+    pairs.push([k, v])
+    j_ws()
+    if j_pos >= j_n { j_err_set("json.parse_error", "unclosed object"); return 0 }
+    val c = __load8(j_src, 16 + j_pos)
+    if c == 125 {
+      j_pos = j_pos + 1
+      j_depth = j_depth - 1
+      return ["object", pairs]
+    }
+    if c != 44 { j_err_set("json.parse_error", "expected comma or closing brace in object"); return 0 }
+    j_pos = j_pos + 1
+    j_ws()
+    if j_pos < j_n and __load8(j_src, 16 + j_pos) == 125 {
+      j_err_set("json.parse_error", "trailing comma in object"); return 0
+    }
+  }
+  return 0
+}
+
+fn j_parse_val() {
+  if j_err != "" { return 0 }
+  j_ws()
+  if j_pos >= j_n { j_err_set("json.parse_error", "unexpected end of input"); return 0 }
+  val b = __load8(j_src, 16 + j_pos)
+  if b == 34 { val s = j_parse_string(); return ["string", s] }
+  if b == 123 { return j_parse_object() }
+  if b == 91 { return j_parse_array() }
+  if b == 116 { if j_match_lit("true") { return ["bool", true] } return 0 }
+  if b == 102 { if j_match_lit("false") { return ["bool", false] } return 0 }
+  if b == 110 { if j_match_lit("null") { return ["null", 0] } return 0 }
+  if b == 45 or j_is_digit(b) { return j_parse_number() }
+  j_err_set("json.parse_error", "unexpected character starting value")
+  return 0
+}
+
+export fn parse_json(text) {
+  j_src = text
+  j_n = len(text)
+  j_pos = 0
+  j_err = ""
+  j_msg = ""
+  j_depth = 0
+  val root = j_parse_val()
+  if j_err != "" { return err(j_err, j_msg) }
+  j_ws()
+  if j_pos != j_n {
+    j_err_set("json.parse_error", "trailing data after JSON value")
+    return err(j_err, j_msg)
+  }
+  return ok(root)
+}
+
+export fn json_type(node) {
+  return node[0]
+}
+
+export fn json_value(node) {
+  return node[1]
+}
+
+export fn json_obj_get(node, key) {
+  if node[0] != "object" { return ["null", 0] }
+  val pairs = node[1]
+  var i = len(pairs) - 1
+  while i >= 0 {
+    if pairs[i][0] == key { return pairs[i][1] }
+    i = i - 1
+  }
+  return ["null", 0]
+}
+
+fn j_write_str(s, parts) {
+  parts.push("\"")
+  var run = 0
+  var i = 0
+  val n = len(s)
+  val hx = "0123456789abcdef"
+  while i < n {
+    val b = __load8(s, 16 + i)
+    var esc = ""
+    if b == 34 { esc = "\\\"" }
+    elif b == 92 { esc = "\\\\" }
+    elif b == 10 { esc = "\\n" }
+    elif b == 13 { esc = "\\r" }
+    elif b == 9 { esc = "\\t" }
+    elif b == 8 { esc = "\\b" }
+    elif b == 12 { esc = "\\f" }
+    elif b < 32 {
+      esc = "\\u00" + j_slice(hx, b >> 4, (b >> 4) + 1) + j_slice(hx, b & 15, (b & 15) + 1)
+    }
+    if esc != "" {
+      if i > run { parts.push(j_slice(s, run, i)) }
+      parts.push(esc)
+      run = i + 1
+    }
+    i = i + 1
+  }
+  if n > run { parts.push(j_slice(s, run, n)) }
+  parts.push("\"")
+}
+
+fn j_write(node, parts) {
+  val k = node[0]
+  val v = node[1]
+  if k == "null" { parts.push("null"); return }
+  if k == "bool" { if v { parts.push("true") } else { parts.push("false") } return }
+  if k == "int" { parts.push(str(v)); return }
+  if k == "number" { parts.push(v); return }
+  if k == "string" { j_write_str(v, parts); return }
+  if k == "array" {
+    parts.push("[")
+    var i = 0
+    while i < len(v) {
+      if i > 0 { parts.push(",") }
+      j_write(v[i], parts)
+      i = i + 1
+    }
+    parts.push("]")
+    return
+  }
+  parts.push("{")
+  var j = 0
+  while j < len(v) {
+    if j > 0 { parts.push(",") }
+    j_write_str(v[j][0], parts)
+    parts.push(":")
+    j_write(v[j][1], parts)
+    j = j + 1
+  }
+  parts.push("}")
+}
+
+export fn stringify_json(node) {
+  var parts = []
+  j_write(node, parts)
+  return join(parts, "")
+}

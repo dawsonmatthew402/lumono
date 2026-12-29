@@ -1,0 +1,17 @@
+import { ok, err, value_or, map_ok, and_then } from "../../lib/result.lum"
+
+fn takes_str(x: string): string { return x }
+fn bad_ret(x: int): int { return x + 1 }
+
+fn wrong_ok(): Result<int,string> {
+  return ok("oops")
+}
+
+fn main() {
+  val a: Result<int,string> = ok("wrong")
+  val b: int = value_or(a, "bad")
+  val c: Result<int,string> = map_ok(a, takes_str)
+  val d: Result<int,string> = and_then(a, bad_ret)
+  val e: Result<int> = ok(1)
+  print(1)
+}

@@ -1,0 +1,4 @@
+// hello_world.lum — Lumono Hello World
+fn main(): void {
+  print("Hello, World!")
+}

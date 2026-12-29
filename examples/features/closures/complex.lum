@@ -1,0 +1,14 @@
+fn make_adder(x) {
+  fn add(y) { return x + y }
+  return add
+}
+fn apply(f, x) { return f(x) }
+fn main() {
+  val fs = []
+  for i in 1..4 {
+    fn g() { return i * 10 }
+    fs.push(g)
+  }
+  val add5 = make_adder(5)
+  print(fs[0](), fs[1](), fs[2](), apply(add5, 100))
+}

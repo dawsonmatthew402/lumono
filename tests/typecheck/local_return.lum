@@ -1,0 +1,5 @@
+fn f(): int {
+  var x: string = "ok"
+  return x
+}
+fn main() { print(1) }

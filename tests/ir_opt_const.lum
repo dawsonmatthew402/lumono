@@ -1,0 +1,9 @@
+fn main() {
+  var x = 2
+  var y = 3
+  print(x + y)
+  var z = x * 1
+  print(z)
+  var flag = 1
+  if flag { print(7) }
+}

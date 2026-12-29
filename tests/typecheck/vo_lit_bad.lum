@@ -1,0 +1,35 @@
+import { Result, Error, ok, err, value_or } from "../../lib/result.lum"
+
+fn bad_list(r: Result<list<int>,Error>): int {
+  val a = value_or(r, [1, "x"])
+  val b = value_or(r, [[1], ["bad"]])
+  return len(a) + len(b)
+}
+
+fn bad_map(r: Result<map<string,int>,Error>): int {
+  val m = value_or(r, {"a": 1, "b": "two"})
+  val n = value_or(r, {"a": 1, 2: 3})
+  return len(m) + len(n)
+}
+
+fn bad_scalar(r: Result<int,Error>): int {
+  val s = value_or(r, [7, "s"])
+  val t = value_or(r, {})
+  return s + t
+}
+
+fn bad_nested_map(r: Result<map<string,list<int>>,Error>): int {
+  val u = value_or(r, {"k": [1, "z"]})
+  return len(u)
+}
+
+fn main() {
+  val ri: Result<int,Error> = err("c", "m")
+  val rl: Result<list<int>,Error> = err("c", "m")
+  val rm: Result<map<string,int>,Error> = err("c", "m")
+  val rml: Result<map<string,list<int>>,Error> = err("c", "m")
+  print(bad_nested_map(rml))
+  print(bad_scalar(ri))
+  print(bad_list(rl))
+  print(bad_map(rm))
+}

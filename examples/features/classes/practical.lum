@@ -1,0 +1,14 @@
+class Animal {
+  name: string
+  init(name: string) { self.name = name }
+  fn speak() { return self.name + " makes a sound" }
+}
+class Dog: Animal {
+  fn init(name: string) { super.init(name) }
+  fn speak() { return self.name + " says woof" }
+}
+fn main() {
+  val d = Dog("Rex")
+  val m = d.speak
+  print(d.speak(), m())
+}

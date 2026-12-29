@@ -1,0 +1,83 @@
+export fn abs(x) {
+  if x < 0 { return -x }
+  return x
+}
+
+export fn min(a, b) {
+  if a < b { return a }
+  return b
+}
+
+export fn max(a, b) {
+  if a > b { return a }
+  return b
+}
+
+export fn clamp(x, lo, hi) {
+  if x < lo { return lo }
+  if x > hi { return hi }
+  return x
+}
+
+export fn sign(x) {
+  if x < 0 { return -1 }
+  if x > 0 { return 1 }
+  return 0
+}
+
+export fn pow(base, exp) {
+  var result = 1
+  var i = 0
+  while i < exp {
+    result = result * base
+    i = i + 1
+  }
+  return result
+}
+
+export fn gcd(a, b) {
+  var x = a
+  var y = b
+  if x < 0 { x = -x }
+  if y < 0 { y = -y }
+  while y != 0 {
+    val t = x % y
+    x = y
+    y = t
+  }
+  return x
+}
+
+export fn lcm(a, b) {
+  if a == 0 or b == 0 { return 0 }
+  val g = gcd(a, b)
+  var x = a
+  if x < 0 { x = -x }
+  return (x / g) * abs(b)
+}
+
+export fn is_prime(n) {
+  if n < 2 { return 0 }
+  var d = 2
+  while d * d <= n {
+    if n % d == 0 { return 0 }
+    d = d + 1
+  }
+  return 1
+}
+
+export fn is_even(n) {
+  return n % 2 == 0
+}
+
+export fn is_odd(n) {
+  return n % 2 != 0
+}
+
+export fn is_zero(n) {
+  return n == 0
+}
+
+export fn is_negative(n) {
+  return n < 0
+}

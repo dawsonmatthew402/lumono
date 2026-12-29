@@ -1,0 +1,44 @@
+import { read_text, write_text } from "../../lib/io.lum"
+
+fn main() {
+  val base = "tests/_build/io_sr"
+  val miss_path = base + "_missing.txt"
+  val miss = read_text(miss_path)
+  print(miss.ok, miss.error.code, miss.error.message == miss_path)
+  val empty = read_text(base + "_empty.txt")
+  print(empty.ok, empty.value == "")
+  val norm = read_text(base + "_normal.txt")
+  print(norm.ok, norm.value == "hello io")
+  val bom = read_text(base + "_bom.txt")
+  print(bom.ok, bom.value == "")
+  val dirr = read_text(base + "_dir")
+  print(dirr.ok, dirr.error.code)
+  val outp = base + "_out.txt"
+  val w1 = write_text(outp, "written")
+  print(w1.ok, read_text(outp).value == "written")
+  val badp = base + "_nodir/out.txt"
+  val w2 = write_text(badp, "x")
+  print(w2.ok, w2.error.code, w2.error.message == badp)
+  val w3 = write_text("", "x")
+  print(w3.ok, w3.error.code)
+  val big = base + "_big.bin"
+  val t0 = __os_time_ms()
+  var total = 0
+  var i = 0
+  while i < 50 {
+    val r = read_text(big)
+    total = total + len(r.value)
+    i = i + 1
+  }
+  val t1 = __os_time_ms()
+  var total2 = 0
+  var j = 0
+  while j < 50 {
+    val s = read_file(big)
+    total2 = total2 + len(s)
+    j = j + 1
+  }
+  val t2 = __os_time_ms()
+  print(total == total2, total)
+  print("rt_ms=" + str(t1 - t0) + " rf_ms=" + str(t2 - t1))
+}

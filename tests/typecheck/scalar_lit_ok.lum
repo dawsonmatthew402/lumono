@@ -1,0 +1,26 @@
+class Box {
+  v: int
+  init(v: int) { self.v = v }
+}
+
+fn takes_int(x: int): int { return x }
+fn takes_list(xs: list<string>): int { return len(xs) }
+
+fn good_ret(): int {
+  return 42
+}
+
+fn main() {
+  val a: int = 7
+  val b: string = "ok"
+  val c: bool = true
+  val d: Box = Box(3)
+  val ls: list<string> = []
+  val ls2: list<int> = [1, 2, 3]
+  val ms: map<string,int> = {"a": 1}
+  val dyn_l = [1, "x"]
+  val dyn_m = {"k": "v", "j": 2}
+  val r: int = takes_int(a) + takes_list(ls)
+  val g = good_ret()
+  print(a + len(b) + d.v + len(ls2) + r + g + len(dyn_l) + len(dyn_m) + len(ms))
+}

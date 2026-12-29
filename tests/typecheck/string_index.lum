@@ -1,0 +1,4 @@
+fn main() {
+  val s: string = "abc"
+  val bad: int = s[0]
+}

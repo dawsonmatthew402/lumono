@@ -1,0 +1,13 @@
+fn greet(name) {
+  print("hello", name)
+}
+
+fn getName() {
+  var s = "lumono"
+  return s
+}
+
+fn main() {
+  greet(getName())
+  greet("world")
+}

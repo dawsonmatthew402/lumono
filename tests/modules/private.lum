@@ -1,0 +1,2 @@
+import "./fnutil.lum" as m
+fn main() { print(m.secret()) }

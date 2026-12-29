@@ -1,0 +1,12 @@
+fn main() {
+  var keep = ["hello", "world"]
+  keep.push("!")
+  var i = 0
+  while i < 800 {
+    var tmp = [1, 2, 3]
+    i = i + 1
+  }
+  print(len(keep), keep[0], keep[1], keep[2])
+  print(gc())
+  print(len(keep), keep[2])
+}

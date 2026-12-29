@@ -1,0 +1,2 @@
+import "./cycle_a.lum" as a
+export fn b() { return 2 }

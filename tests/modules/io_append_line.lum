@@ -1,0 +1,20 @@
+import { write_text, read_text, append_line, append_line_ok } from "../../lib/io.lum"
+
+fn main() {
+  val a = "tests/_build/io_al_a.txt"
+  val b = "tests/_build/io_al_b.txt"
+  val e = "tests/_build/io_al_empty.txt"
+  val r1 = append_line(a, "alpha")
+  print(r1.ok, read_text(a).value == "alpha\n")
+  val r2 = append_line(a, "beta")
+  print(r2.ok, read_text(a).value == "alpha\nbeta\n")
+  write_text(b, "one")
+  val r3 = append_line(b, "two")
+  print(r3.ok, read_text(b).value == "one\ntwo\n")
+  write_text(e, "")
+  print(append_line_ok(e, "z"), read_text(e).value == "z\n")
+  print(append_line_ok("tests/_build/no_such_dir_io_al9/inner.txt", "x"))
+  val bad = append_line("tests/_build/no_such_dir_io_al9/inner2.txt", "y")
+  print(bad.ok, bad.error.code, bad.error.message == "tests/_build/no_such_dir_io_al9/inner2.txt")
+  print(append_line_ok(a, "!"), len(read_text(a).value))
+}

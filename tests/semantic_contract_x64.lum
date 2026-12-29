@@ -1,0 +1,13 @@
+fn main() {
+  print(true, false)
+  print(1 == 1, 2 < 1)
+  var m = {"a": 42}
+  print(m.get("zz"))
+  print(m.has("zz"))
+  print(m.remove("a"))
+  print(m.remove("zz"))
+  print(2147483647 + 1)
+  print(1000000 * 1000000)
+  print(4294967296)
+  print("abc"[1])
+}

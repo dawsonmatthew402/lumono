@@ -1,0 +1,23 @@
+import { write_text, read_text, append_file, append_file_ok } from "../../lib/io.lum"
+
+fn main() {
+  val s1 = "tests/_build/io_af_src1.txt"
+  val s2 = "tests/_build/io_af_src2.txt"
+  val d = "tests/_build/io_af_dst.txt"
+  val missing = "tests/_build/no_such_io_af_src.txt"
+  val bad_dst = "tests/_build/no_such_dir_io_af9/out.txt"
+  write_text(s1, "alpha")
+  write_text(s2, "beta\n")
+  val r1 = append_file(s1, d)
+  print(r1.ok, read_text(d).value == "alpha")
+  val r2 = append_file(s2, d)
+  print(r2.ok, read_text(d).value == "alphabeta\n")
+  val r3 = append_file(missing, d)
+  print(r3.ok, r3.error.code, r3.error.message == missing, read_text(d).value == "alphabeta\n")
+  print(append_file_ok(missing, d), append_file_ok(s1, bad_dst))
+  val r4 = append_file(s1, bad_dst)
+  print(r4.ok, r4.error.code, r4.error.message == bad_dst)
+  val s3 = "tests/_build/io_af_src3.txt"
+  write_text(s3, "")
+  print(append_file_ok(s3, d), read_text(d).value == "alphabeta\n")
+}

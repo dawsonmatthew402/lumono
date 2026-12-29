@@ -1,0 +1,5 @@
+export class Animal {
+  name: string
+  init(name: string) { self.name = name }
+  fn speak(): string { return self.name }
+}

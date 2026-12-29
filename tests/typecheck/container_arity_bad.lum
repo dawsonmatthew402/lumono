@@ -1,0 +1,8 @@
+fn main() {
+  val xs: []int = [1, 2]
+  val a: int = xs.len(1)
+  xs.push()
+  val m: map<string,int> = {"a": 1}
+  val b: int = m.get()
+  m.has("a", "b")
+}

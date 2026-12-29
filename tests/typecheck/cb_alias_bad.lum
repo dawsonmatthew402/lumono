@@ -1,0 +1,30 @@
+import { Result, Error, ok, err, is_ok, value_or, map_ok, and_then } from "../../lib/result.lum"
+
+fn to_s(x: int): string {
+  if x > 0 { return "pos" }
+  return "nonpos"
+}
+
+fn takes_s(s: string): int {
+  return len(s)
+}
+
+fn bad_cb(x) {
+  return 7
+}
+
+fn main() {
+  val r: Result<int,string> = ok(3)
+  val f = to_s
+  val bad1: Result<int,string> = map_ok(r, f)
+  print(value_or(bad1, 0))
+  val g = bad_cb
+  val bad2 = and_then(r, g)
+  print(is_ok(bad2))
+  val h = takes_s
+  val bad3 = map_ok(r, h)
+  print(is_ok(bad3))
+  var mv = to_s
+  val via_var = map_ok(r, mv)
+  print(is_ok(via_var))
+}

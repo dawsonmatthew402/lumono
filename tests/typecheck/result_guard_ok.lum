@@ -1,0 +1,49 @@
+import { ok, err, Error, is_ok, is_err } from "../../lib/result.lum"
+fn iserr_paths(r: Result<int,string>): int {
+  if is_err(r) {
+    val sv: int = r.value
+    val se: string = r.error
+    return sv + len(se)
+  } else {
+    val ov: int = r.value
+    return ov
+  }
+}
+fn not_iserr_paths(r: Result<int,string>): int {
+  if not is_err(r) {
+    val ov: int = r.value
+    return ov + 1
+  } else {
+    val ev: int = r.value
+    val es: string = r.error
+    return ev + len(es)
+  }
+}
+fn iserr_err_branch(r: Result<int,Error>): int {
+  if is_err(r) {
+    val sv: int = r.value
+    val ec: string = r.error.code
+    return sv + len(ec)
+  }
+  return r.value
+}
+fn and_or_rhs(r: Result<int,string>): int {
+  var acc = 0
+  if r.ok and r.value > 10 { acc = acc + r.value }
+  if not r.ok or r.value == 0 { acc = acc + 1 }
+  if is_ok(r) and r.value != 0 { acc = acc + 2 }
+  if is_err(r) and r.value == 0 { acc = acc + 4 }
+  return acc
+}
+fn dyn_guard(r) {
+  if is_err(r) {
+    val s = r.value
+  }
+  if r.ok and r.value > 0 { return 1 }
+  return 0
+}
+fn main() {
+  val a: Result<int,string> = ok(20)
+  val b: Result<int,Error> = err("io.missing", "no")
+  print(iserr_paths(a), not_iserr_paths(a), iserr_err_branch(b), and_or_rhs(a), dyn_guard(a))
+}

@@ -1,0 +1,32 @@
+import { Result, Error, ok, err, is_ok, value_or, map_ok, and_then } from "../../lib/result.lum"
+
+fn make_label(x: int) {
+  val tag = "item" + str(x)
+  return tag
+}
+
+fn make_label_res(x: int) {
+  val tag = "item" + str(x)
+  return ok(tag)
+}
+
+fn cb_lt_var_mix(x: int) {
+  var t = x
+  val s = "v" + str(t)
+  return s
+}
+
+fn bad_bodies(r: Result<int,string>) {
+  val m = map_ok(r, make_label)
+  val bad1: Result<int,string> = m
+  val at = and_then(r, make_label_res)
+  val bad2: Result<int,string> = at
+  val v = value_or(m, 99)
+  print(bad1)
+  print(is_ok(bad2))
+  print(v)
+}
+
+fn main() {
+  print(7)
+}

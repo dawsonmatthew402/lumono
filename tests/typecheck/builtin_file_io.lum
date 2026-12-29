@@ -1,0 +1,7 @@
+fn main() {
+  if false {
+    val a = read_file(1)
+    val b = write_text_raw("x", 1)
+  }
+  print(1)
+}

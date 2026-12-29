@@ -1,0 +1,2 @@
+import { add, BASE as base } from "./lib.lum"
+fn main() { print(add(base, 5)) }

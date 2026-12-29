@@ -1,0 +1,30 @@
+val G: int = [7, "g"]
+
+class Box {
+  v: int
+  init(v: int) { self.v = v }
+}
+
+fn takes_int(x: int): int { return x }
+fn takes_str(s: string): string { return s }
+
+fn bad_ret(): int {
+  return [3, "t"]
+}
+
+fn main() {
+  val a: int = [1, "x"]
+  val b: string = [1, "y"]
+  val c: int = {"k": "v", "j": 2}
+  val d: Box = [true, 1]
+  val e: int = []
+  val f: int = {}
+  var v: int = 0
+  v = [1, "z"]
+  val r: int = takes_int([2, "q"])
+  val s: string = takes_str({"a": "b", "c": 3})
+  val dyn_l = [1, "ok"]
+  val dyn_s = {"a": "b", "c": 3}
+  val hom: int = [1, 2]
+  print(len(dyn_l) + v + len(dyn_s) + r + len(s) + hom)
+}

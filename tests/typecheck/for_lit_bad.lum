@@ -1,0 +1,12 @@
+fn bad_bounds() {
+  for i in [1, "a"]..5 { print(i) }
+  for i in 0..{"a": "b", "c": 1} { print(i) }
+  for i in []..10 { print(i) }
+  for i in 0..{} { print(i) }
+  for i in [1, "a"]..[2, "b"] { print(i) }
+  return 0
+}
+
+fn main() {
+  print(42)
+}

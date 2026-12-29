@@ -1,0 +1,126 @@
+import { ok } from "./result.lum"
+import { read_binary } from "./io.lum"
+
+fn s_u32(x) {
+  return x & 4294967295
+}
+
+fn s_rotr32(x, n) {
+  if n == 0 { return s_u32(x) }
+  return ((x << (32 - n)) | (x >> n)) & 4294967295
+}
+
+fn s_byte_at(pos, msg_len, data, pad_total) {
+  if pos < msg_len {
+    return __load8(data, 16 + pos)
+  }
+  if pos == msg_len {
+    return 128
+  }
+  if pos >= pad_total - 8 {
+    val k = pos - (pad_total - 8)
+    val bits = msg_len * 8
+    return (bits >> (56 - 8 * k)) & 255
+  }
+  return 0
+}
+
+fn s_word_hex(w) {
+  val hx = "0123456789abcdef"
+  var out = ""
+  var sh = 28
+  while sh >= 0 {
+    val nib = (w >> sh) & 15
+    out += hx[nib]
+    sh = sh - 4
+  }
+  return out
+}
+
+export fn sha256_hex(data) {
+  val msg_len = len(data)
+  val pad_total = ((msg_len + 9 + 63) / 64) * 64
+  var st = [1779033703, 3144134277, 1013904242, 2773480762, 1359893119, 2600822924, 528734635, 1541459225]
+  val ktab = [1116352408, 1899447441, 3049323471, 3921009573, 961987163, 1508970993, 2453635748, 2870763221, 3624381080, 310598401, 607225278, 1426881987, 1925078388, 2162078206, 2614888103, 3248222580, 3835390401, 4022224774, 264347078, 604807628, 770255983, 1249150122, 1555081692, 1996064986, 2554220882, 2821834349, 2952996808, 3210313671, 3336571891, 3584528711, 113926993, 338241895, 666307205, 773529912, 1294757372, 1396182291, 1695183700, 1986661051, 2177026350, 2456956037, 2730485921, 2820302411, 3259730800, 3345764771, 3516065817, 3600352804, 4094571909, 275423344, 430227734, 506948616, 659060556, 883997877, 958139571, 1322822218, 1537002063, 1747873779, 1955562222, 2024104815, 2227730452, 2361852424, 2428436474, 2756734187, 3204031479, 3329325298]
+  var w = []
+  var wi = 0
+  while wi < 80 {
+    w.push(0)
+    wi = wi + 1
+  }
+
+  var block_off = 0
+  while block_off < pad_total {
+    var i = 0
+    while i < 16 {
+      val p = block_off + i * 4
+      val b0 = s_byte_at(p, msg_len, data, pad_total)
+      val b1 = s_byte_at(p + 1, msg_len, data, pad_total)
+      val b2 = s_byte_at(p + 2, msg_len, data, pad_total)
+      val b3 = s_byte_at(p + 3, msg_len, data, pad_total)
+      w[i] = s_u32(b0 * 16777216 + b1 * 65536 + b2 * 256 + b3)
+      i = i + 1
+    }
+    i = 16
+    while i < 64 {
+      val x15 = w[i - 15]
+      val x2 = w[i - 2]
+      val s0 = s_rotr32(x15, 7) ^ s_rotr32(x15, 18) ^ (x15 >> 3)
+      val s1 = s_rotr32(x2, 17) ^ s_rotr32(x2, 19) ^ (x2 >> 10)
+      w[i] = s_u32(w[i - 16] + s0 + w[i - 7] + s1)
+      i = i + 1
+    }
+
+    var a = st[0]
+    var b = st[1]
+    var c = st[2]
+    var d = st[3]
+    var e = st[4]
+    var f = st[5]
+    var g = st[6]
+    var h = st[7]
+
+    var r = 0
+    while r < 64 {
+      val S1 = s_rotr32(e, 6) ^ s_rotr32(e, 11) ^ s_rotr32(e, 25)
+      val ch = (e & f) ^ ((~e) & g)
+      val t1 = s_u32(h + S1 + ch + ktab[r] + w[r])
+      val S0 = s_rotr32(a, 2) ^ s_rotr32(a, 13) ^ s_rotr32(a, 22)
+      val maj = (a & b) ^ (a & c) ^ (b & c)
+      val t2 = s_u32(S0 + maj)
+      h = g
+      g = f
+      f = e
+      e = s_u32(d + t1)
+      d = c
+      c = b
+      b = a
+      a = s_u32(t1 + t2)
+      r = r + 1
+    }
+
+    st[0] = s_u32(st[0] + a)
+    st[1] = s_u32(st[1] + b)
+    st[2] = s_u32(st[2] + c)
+    st[3] = s_u32(st[3] + d)
+    st[4] = s_u32(st[4] + e)
+    st[5] = s_u32(st[5] + f)
+    st[6] = s_u32(st[6] + g)
+    st[7] = s_u32(st[7] + h)
+    block_off = block_off + 64
+  }
+
+  var out = ""
+  var si = 0
+  while si < 8 {
+    out += s_word_hex(st[si])
+    si = si + 1
+  }
+  return out
+}
+
+export fn sha256_file_hex(path) {
+  val r = read_binary(path)
+  if not r.ok { return r }
+  return ok(sha256_hex(r.value))
+}

@@ -1,0 +1,8 @@
+fn main() {
+  var a = "hello"
+  var b = " "
+  var c = "lumono"
+  var s = a + b + c
+  print(s)
+  print("a" + "b", 42)
+}

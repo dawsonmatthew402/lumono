@@ -1,0 +1,13 @@
+class Base {
+  value: int
+  init(value: int) { self.value = value }
+}
+
+class Child: Base {
+  fn bad(): string { return self.value }
+}
+
+fn main() {
+  val c: Child = Child(1)
+  print(c.bad())
+}

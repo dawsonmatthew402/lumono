@@ -1,0 +1,12 @@
+fn greet(name) {
+  return "hi " + name
+}
+fn main() {
+  var s = "hello"
+  var t = s + " " + "world"
+  print(t)
+  print("len", len(t), len(s))
+  print("num", str(42))
+  print(greet("lum"))
+  print("a", 1, "b", 2)
+}

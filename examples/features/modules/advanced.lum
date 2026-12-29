@@ -1,0 +1,3 @@
+import "./lib.lum" as base
+export fn add_three(a, b, c) { return base.add(base.add(a, b), c) }
+export val LIMIT = base.BASE + 5

@@ -1,0 +1,47 @@
+class Counter {
+  n: int
+  init(v: int) {
+    self.n = 0
+    if v < 0 {
+      return
+    }
+    self.n = v
+  }
+  fn value(): int { return self.n }
+  fn reset(): void {
+    self.n = 0
+    return
+  }
+  fn raw() {
+    return self.n
+  }
+}
+
+class Named {
+  v: int
+  fn init(v: int) {
+    self.v = 0
+    if v == 0 { return }
+    self.v = v
+  }
+  m(): void {
+    return
+  }
+}
+
+class Child: Counter {
+  fn value(): int { return 42 }
+}
+
+fn make_counter(): Counter { return Counter(5) }
+
+fn main() {
+  val a = Counter(-1)
+  val b = Counter(7)
+  val n = Named(0)
+  val c: Child = Child(0)
+  b.reset()
+  val x: int = b.raw()
+  val m = make_counter()
+  print(a.n + b.value() + n.v + c.value() + x + m.n)
+}

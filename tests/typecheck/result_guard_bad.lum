@@ -1,0 +1,62 @@
+import { ok, is_ok, is_err } from "../../lib/result.lum"
+fn b1(r: Result<int,string>): int {
+  if is_err(r) {
+    val bad1: string = r.value
+    return 0
+  }
+  return 1
+}
+fn b2(r: Result<int,string>): int {
+  if is_err(r) {
+    return 1
+  } else {
+    val bad2: string = r.value
+    return 0
+  }
+}
+fn b3(r: Result<int,string>): int {
+  if not is_err(r) {
+    val bad3: string = r.value
+    return 0
+  }
+  return 1
+}
+fn b4(r: Result<int,string>): int {
+  if not is_err(r) {
+    return 1
+  } else {
+    val bad4: string = r.value
+    return 0
+  }
+}
+fn b5(r: Result<int,string>): int {
+  if r.ok and len(r.value) > 0 { return 1 }
+  return 0
+}
+fn b6(r: Result<int,string>): int {
+  if not r.ok or len(r.value) > 0 { return 1 }
+  return 0
+}
+fn b7(r: Result<int,string>): int {
+  if is_ok(r) and len(r.value) > 0 { return 1 }
+  return 0
+}
+fn b8(r: Result<int,string>): int {
+  if is_err(r) and len(r.value) > 0 { return 1 }
+  return 0
+}
+fn dyn_is_err(r) {
+  if is_err(r) {
+    val s: string = r.value
+  }
+  if is_err(r) and len(r.value) > 0 { return 1 }
+  return 0
+}
+fn dyn_cond(r) {
+  if r.ok and len(r.value) > 0 { return 1 }
+  if not r.ok or len(r.value) > 0 { return 1 }
+  return 0
+}
+fn main() {
+  print(1)
+}

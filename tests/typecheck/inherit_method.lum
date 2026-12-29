@@ -1,0 +1,16 @@
+class Base {
+  value: int
+  init(value: int) { self.value = value }
+  fn get(): int { return self.value }
+}
+
+class Child: Base {
+  fn extra(): string { return "x" }
+}
+
+fn main() {
+  val c: Child = Child(1)
+  val a: string = c.get()
+  val b: string = c.value
+  print(a, b)
+}

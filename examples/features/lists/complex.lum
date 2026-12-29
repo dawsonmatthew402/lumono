@@ -1,0 +1,15 @@
+fn main() {
+  val names = ["a", "b", "c"]
+  var out = ""
+  for i in 0..len(names) {
+    if i > 0 { out += "|" }
+    out += names[i]
+  }
+  var nums = []
+  var n = 0
+  while n < 5 {
+    nums.push(n * n)
+    n += 1
+  }
+  print(out, len(nums), nums[4])
+}

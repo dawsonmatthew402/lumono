@@ -1,0 +1,7 @@
+fn greet(name) {
+  return "hi " + name + "!"
+}
+fn main() {
+  val s = greet("Lumono")
+  print(s, len(s))
+}

@@ -1,0 +1,7 @@
+fn main() {
+  var m = {"a": 1}
+  m["b"] = 2
+  if m.has("b") { print(m.get("b")) }
+  var ks = m.keys()
+  print(len(ks), ks[0], ks[1])
+}

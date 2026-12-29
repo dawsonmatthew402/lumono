@@ -1,0 +1,33 @@
+import { ok, err, is_ok, value_or, map_ok, and_then } from "../../lib/result.lum"
+
+fn to_s(x) { return "s" }
+fn ret_int_lit(x) { return 123 }
+fn inc_unann(x) { return x + 1 }
+fn part_str(x: int) { return "s" }
+fn cb_var_ret(x) {
+  val y = "s"
+  return y
+}
+fn mixed_ret(x) {
+  if x > 0 { return "s" }
+  return 1
+}
+fn cond_only(x) {
+  if x > 0 { return "s" }
+}
+
+fn main() {
+  val r: Result<int,string> = ok(5)
+  val m1: Result<int,string> = map_ok(r, to_s)
+  val a1 = and_then(r, ret_int_lit)
+  val a2: Result<int,string> = and_then(r, inc_unann)
+  val m2: Result<int,string> = map_ok(r, part_str)
+  val a3 = and_then(r, part_str)
+  var f = to_s
+  val via_var: Result<int,string> = map_ok(r, f)
+  val via_tmp = map_ok(r, cb_var_ret)
+  val via_mix: Result<int,string> = and_then(r, mixed_ret)
+  val via_cond: Result<int,string> = map_ok(r, cond_only)
+  print(value_or(via_var, 0))
+  print(value_or(via_tmp, 0))
+}

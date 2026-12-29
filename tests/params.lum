@@ -1,0 +1,49 @@
+fn sum6(a, b, c, d, e, f) { return a + b + c + d + e + f }
+fn sum16(a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14, a15, a16) {
+  return a1 + a2 + a3 + a4 + a5 + a6 + a7 + a8 + a9 + a10 + a11 + a12 + a13 + a14 + a15 + a16
+}
+fn walk(a, b, c, d, e, f, n) {
+  if n <= 0 { return a + b + c + d + e + f }
+  return walk(a, b, c, d, e, f, n - 1) + 1
+}
+fn make_adder(k) {
+  fn add6(a, b, c, d, e, f) { return a + b + c + d + e + f + k }
+  return add6
+}
+class Base {
+  x: int
+  init(x: int) { self.x = x }
+  fn sum6(a, b, c, d, e, f) { return a + b + c + d + e + f + self.x }
+  fn sum16(a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14, a15, a16) {
+    return a1 + a2 + a3 + a4 + a5 + a6 + a7 + a8 + a9 + a10 + a11 + a12 + a13 + a14 + a15 + a16 + self.x
+  }
+}
+class Sub: Base {
+  fn init(x: int, y: int) { super.init(x + y) }
+  fn sum6(a, b, c, d, e, f) { return super.sum6(a, b, c, d, e, f) + 1 }
+}
+class Init6 {
+  x: int
+  init(a, b, c, d, e, f) { self.x = a + b + c + d + e + f }
+}
+fn main() {
+  print(sum6(1, 2, 3, 4, 5, 6))
+  print(sum16(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16))
+  print(walk(1, 2, 3, 4, 5, 6, 10))
+  val g = make_adder(10)
+  print(g(1, 2, 3, 4, 5, 6))
+  print(sum6(1, sum6(1, 1, 1, 1, 1, 1), 3, 4, 5, sum6(2, 2, 2, 2, 2, 2)) + sum6(1, 1, 1, 1, 1, 1))
+  val b = Base(100)
+  print(b.sum6(1, 2, 3, 4, 5, 6))
+  val m = b.sum6
+  print(m(1, 2, 3, 4, 5, 6))
+  val s = Sub(10, 20)
+  print(s.sum6(1, 2, 3, 4, 5, 6))
+  val i6 = Init6(1, 2, 3, 4, 5, 6)
+  print(i6.x)
+  print(b.sum16(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16))
+  val bm = b.sum16
+  print(bm(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16))
+  val gf = sum16
+  print(gf(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16))
+}

@@ -1,0 +1,37 @@
+import { ok, err, is_ok, value_or, map_ok, and_then } from "../../lib/result.lum"
+
+fn double(x) { return x * 2 }
+fn to_str(x) { return str(x) + "!" }
+fn plus_s(x) { return x + "!" }
+fn strlen_cb(x) { return len(x) }
+fn next_ok(x) { return ok(x + 1) }
+fn part_inc(x: int) { return x + 10 }
+fn branch_int(x) {
+  if x > 0 { return x * 2 }
+  return x + 3
+}
+fn cond_only(x) {
+  if x > 0 { return "s" }
+}
+
+fn main() {
+  val r: Result<int,string> = ok(5)
+  val m1: Result<int,string> = map_ok(r, double)
+  val m2: Result<string,string> = map_ok(r, to_str)
+  val a1: Result<int,string> = and_then(r, next_ok)
+  val m3: Result<int,string> = map_ok(r, part_inc)
+  val m4: Result<int,string> = map_ok(r, branch_int)
+  val rs: Result<string,string> = ok("abcd")
+  val ms: Result<string,string> = map_ok(rs, plus_s)
+  val ms2: Result<int,string> = map_ok(rs, strlen_cb)
+  val via_cond: Result<int,string> = map_ok(r, cond_only)
+  fn local_inc(x) { return x + 1 }
+  val ml: Result<int,string> = map_ok(r, local_inc)
+  print(value_or(m1, 0))
+  print(len(value_or(m2, "")))
+  print(value_or(a1, -1))
+  print(value_or(m3, 0) + value_or(m4, 0))
+  print(value_or(ms, "") + str(value_or(ms2, 0)))
+  print(value_or(via_cond, 0))
+  print(value_or(ml, 0))
+}

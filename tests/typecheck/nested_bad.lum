@@ -1,0 +1,4 @@
+fn main() {
+  val m: map<string,list<string>> = {"a": [1]}
+  print(1)
+}

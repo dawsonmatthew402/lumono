@@ -1,0 +1,6 @@
+import { counter, inc } from "./exportvar_lib.lum"
+fn main() {
+  print(counter)
+  print(inc())
+  print(counter)
+}

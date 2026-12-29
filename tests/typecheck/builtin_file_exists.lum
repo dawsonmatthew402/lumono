@@ -1,0 +1,6 @@
+fn main() {
+  if false {
+    val bad = file_exists(1)
+  }
+  print(file_exists("runtime.lum"))
+}

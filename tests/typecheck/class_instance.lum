@@ -1,0 +1,10 @@
+class Box {
+  value: int
+  init(value: int) { self.value = value }
+  fn get(): int { return self.value }
+}
+fn main() {
+  val b: Box = Box(1)
+  val s: string = b.get()
+  print(1)
+}

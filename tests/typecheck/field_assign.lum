@@ -1,0 +1,12 @@
+class Box {
+  value: int
+  init(value: int) { self.value = value }
+  fn set_bad() {
+    self.value = "no"
+  }
+}
+
+fn main() {
+  val b: Box = Box(1)
+  print(b.value)
+}

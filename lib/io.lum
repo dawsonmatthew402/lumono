@@ -1,0 +1,279 @@
+import { ok, err } from "./result.lum"
+import { split, join, replace } from "./strings.lum"
+
+export fn read_text(path) {
+  // Single read: read_file already returns "" for a missing path, so the
+  // metadata file_exists probe only runs to separate "empty file" from
+  // "not found" (no second full-file read).
+  val s = read_file(path)
+  if len(s) == 0 {
+    if not file_exists(path) {
+      return err("io.not_found", path)
+    }
+  }
+  return ok(s)
+}
+
+export fn read_text_or(path, fallback) {
+  val r = read_text(path)
+  if r.ok { return r.value }
+  return fallback
+}
+
+export fn read_text_ok(path) {
+  val r = read_text(path)
+  if r.ok { return true }
+  return false
+}
+
+export fn write_text(path, text) {
+  write_text_raw(path, text)
+  if file_exists(path) {
+    return ok(0)
+  }
+  return err("io.write_failed", path)
+}
+
+export fn write_text_ok(path, text) {
+  val r = write_text(path, text)
+  if r.ok { return true }
+  return false
+}
+
+export fn append_text(path, text) {
+  if not file_exists(path) {
+    return write_text(path, text)
+  }
+  val r = read_text(path)
+  if not r.ok { return r }
+  return write_text(path, r.value + text)
+}
+
+export fn append_text_ok(path, text) {
+  val r = append_text(path, text)
+  if r.ok { return true }
+  return false
+}
+
+export fn copy_text(src, dst) {
+  val r = read_text(src)
+  if not r.ok { return r }
+  return write_text(dst, r.value)
+}
+
+export fn copy_text_ok(src, dst) {
+  val r = copy_text(src, dst)
+  if r.ok { return true }
+  return false
+}
+
+export fn read_lines(path) {
+  val r = read_text(path)
+  if not r.ok { return r }
+  return ok(split(r.value, "\n"))
+}
+
+export fn read_lines_or(path, fallback) {
+  val r = read_lines(path)
+  if r.ok { return r.value }
+  return fallback
+}
+
+export fn read_lines_ok(path) {
+  val r = read_lines(path)
+  if r.ok { return true }
+  return false
+}
+
+export fn write_lines(path, lines) {
+  return write_text(path, join(lines, "\n"))
+}
+
+export fn write_lines_ok(path, lines) {
+  val r = write_lines(path, lines)
+  if r.ok { return true }
+  return false
+}
+
+export fn append_lines(path, lines) {
+  if len(lines) == 0 {
+    // Empty append is a no-op on existing files (never append a stray newline);
+    // a missing target still gets an empty file via write_lines (or io.write_failed).
+    if file_exists(path) { return ok(0) }
+    return write_lines(path, lines)
+  }
+  if not file_exists(path) { return write_lines(path, lines) }
+  val r = read_text(path)
+  if not r.ok { return r }
+  var prefix = ""
+  if len(r.value) > 0 and r.value[len(r.value) - 1] != "\n" {
+    prefix = "\n"
+  }
+  return write_text(path, r.value + prefix + join(lines, "\n"))
+}
+
+export fn append_lines_ok(path, lines) {
+  val r = append_lines(path, lines)
+  if r.ok { return true }
+  return false
+}
+
+export fn mkdir_path(path) {
+  if rt_mkdir_path(path) != 0 { return ok(0) }
+  return err("io.mkdir_failed", path)
+}
+
+export fn mkdir_path_ok(path) {
+  val r = mkdir_path(path)
+  if r.ok { return true }
+  return false
+}
+
+export fn rename_file(from, to) {
+  if not file_exists(from) { return err("io.not_found", from) }
+  if rt_rename_path(from, to) != 0 { return ok(0) }
+  return err("io.rename_failed", from)
+}
+
+export fn rename_file_ok(from, to) {
+  val r = rename_file(from, to)
+  if r.ok { return true }
+  return false
+}
+
+export fn delete_file(path) {
+  if not file_exists(path) { return err("io.not_found", path) }
+  if rt_delete_path(path) != 0 { return ok(0) }
+  return err("io.delete_failed", path)
+}
+
+export fn delete_file_ok(path) {
+  val r = delete_file(path)
+  if r.ok { return true }
+  return false
+}
+
+export fn replace_text(path, old_text, new_text) {
+  val r = read_text(path)
+  if not r.ok { return r }
+  return write_text(path, replace(r.value, old_text, new_text))
+}
+
+export fn replace_text_ok(path, old_text, new_text) {
+  val r = replace_text(path, old_text, new_text)
+  if r.ok { return true }
+  return false
+}
+
+export fn prepend_text(path, text) {
+  if not file_exists(path) { return write_text(path, text) }
+  val r = read_text(path)
+  if not r.ok { return r }
+  return write_text(path, text + r.value)
+}
+
+export fn prepend_text_ok(path, text) {
+  val r = prepend_text(path, text)
+  if r.ok { return true }
+  return false
+}
+
+export fn append_line(path, line) {
+  if not file_exists(path) {
+    return write_text(path, line + "\n")
+  }
+  val r = read_text(path)
+  if not r.ok { return r }
+  var sep = "\n"
+  if len(r.value) == 0 { sep = "" } else {
+    if r.value[len(r.value) - 1] == "\n" { sep = "" }
+  }
+  return write_text(path, r.value + sep + line + "\n")
+}
+
+export fn append_line_ok(path, line) {
+  val r = append_line(path, line)
+  if r.ok { return true }
+  return false
+}
+
+export fn append_file(src, dst) {
+  val r = read_text(src)
+  if not r.ok { return r }
+  return append_text(dst, r.value)
+}
+
+export fn append_file_ok(src, dst) {
+  val r = append_file(src, dst)
+  if r.ok { return true }
+  return false
+}
+
+export fn touch_file(path) {
+  if file_exists(path) { return ok(0) }
+  return write_text(path, "")
+}
+
+export fn touch_file_ok(path) {
+  val r = touch_file(path)
+  if r.ok { return true }
+  return false
+}
+
+fn io_bin_cstr(s) {
+  val n = __load64(s, 8)
+  val buf = rt_alloc(n + 1, 3)
+  var i = 0
+  while i < n {
+    __store8(buf, i, __load8(s, 16 + i))
+    i = i + 1
+  }
+  __store8(buf, n, 0)
+  return buf
+}
+
+export fn read_binary(path) {
+  if not file_exists(path) { return err("io.not_found", path) }
+  val s = __os_read_file(io_bin_cstr(path))
+  if __typeof(s) == 0 { return err("io.read_failed", path) }
+  return ok(s)
+}
+
+export fn read_binary_ok(path) {
+  val r = read_binary(path)
+  if r.ok { return true }
+  return false
+}
+
+export fn write_binary(path, data) {
+  if __typeof(data) != 2 { return err("io.write_failed", path) }
+  val pcstr = io_bin_cstr(path)
+  val n = __load64(data, 8)
+  val buf = rt_alloc(n, 3)
+  var i = 0
+  while i < n {
+    __store8(buf, i, __load8(data, 16 + i))
+    i = i + 1
+  }
+  val wr = __os_write_file(pcstr, buf, n)
+  if __typeof(wr) == 0 { return ok(0) }
+  return err("io.write_failed", path)
+}
+
+export fn write_binary_ok(path, data) {
+  val r = write_binary(path, data)
+  if r.ok { return true }
+  return false
+}
+
+export fn copy_file(src, dst) {
+  val r = read_binary(src)
+  if not r.ok { return r }
+  return write_binary(dst, r.value)
+}
+
+export fn copy_file_ok(src, dst) {
+  val r = copy_file(src, dst)
+  if r.ok { return true }
+  return false
+}

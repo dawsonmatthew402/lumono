@@ -1,0 +1,7 @@
+import "./mathutil.lum" as m
+fn main() {
+  print(m.add(2, 3))
+  print(m.BASE)
+  val b = m.Box(7)
+  print(b.doubled())
+}

@@ -1,0 +1,6 @@
+// hello.lum
+fn main(): void {
+  val name = "Lumono"
+  print("Hello, " + name + "!")
+  print("1 + 2 = " + str(1 + 2))
+}

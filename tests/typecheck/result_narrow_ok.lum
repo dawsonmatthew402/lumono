@@ -1,0 +1,40 @@
+import { Result, Error, ok, err, is_ok } from "../../lib/result.lum"
+
+fn sum_or_msg_len(r: Result<int,string>): int {
+  if r.ok {
+    val v: int = r.value
+    return v + 1
+  } else {
+    val s: string = r.error
+    val z: int = r.value
+    return len(s) + z
+  }
+}
+
+fn err_code(r: Result<int,Error>): string {
+  if not r.ok {
+    val e: Error = r.error
+    return e.code
+  } else {
+    val ok_sentinel: int = r.error
+    return "ok"
+  }
+}
+
+fn isok_val(r: Result<int,string>): int {
+  if is_ok(r) {
+    return r.value * 2
+  }
+  return -1
+}
+
+fn main() {
+  val a: Result<int,string> = ok(20)
+  val b: Result<int,Error> = err("io.not_found", "missing")
+  print(sum_or_msg_len(a), isok_val(a), err_code(b))
+  if not a.ok {
+    print(0)
+  } else {
+    print(a.value)
+  }
+}

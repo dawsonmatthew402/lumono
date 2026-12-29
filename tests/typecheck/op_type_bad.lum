@@ -1,0 +1,38 @@
+class OpItem {
+  v: int
+  init(v: int) { self.v = v }
+}
+fn get_s(): string {
+  return "txt"
+}
+fn bad_ops(s: string, xs: []int, m: map<string,int>, it: OpItem): int {
+  val a = s - 1
+  val b = 1 - s
+  val c = s * 3
+  val d = 10 / s
+  val e = s % 2
+  val f = s & 7
+  val g = s | 7
+  val h = s ^ 7
+  val i = s << 2
+  val j = s >> 2
+  val k = xs + xs
+  val l = m - xs
+  val n = it - 1
+  val o = -s
+  val p = ~s
+  val q = get_s() - 1
+  val r = s + 1
+  val r2 = "lit" - "x"
+  return a
+}
+fn dyn_add(a, b) {
+  return a + b - a
+}
+fn permissive(s: string): string {
+  return s + 1 + "!"
+}
+fn main() {
+  val it = OpItem(3)
+  print(permissive("v="))
+}

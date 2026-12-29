@@ -1,0 +1,5 @@
+fn main() {
+  val x = 1 + 2 * 3
+  val y = x + 4
+  print(y)
+}

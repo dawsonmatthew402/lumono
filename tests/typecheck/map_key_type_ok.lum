@@ -1,0 +1,17 @@
+fn main() {
+  val m: map<int,string> = {10: "a", 20: "b"}
+  val ks: []int = m.keys()
+  val ks2: list<int> = m.keys()
+  for k in m {
+    val x: int = k
+    val y: string = m[k]
+    print(x + len(y))
+  }
+  val sm: map<string,int> = {"s": 1}
+  val sks: []string = sm.keys()
+  for sk in sm {
+    val sx: string = sk
+    print(sx)
+  }
+  print(len(ks) + len(ks2) + len(sks))
+}

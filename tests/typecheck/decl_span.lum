@@ -1,0 +1,14 @@
+class Base {
+  fn value(x: int): int { return x }
+}
+class Child: Base {
+  fn value(x: string): string { return x }
+  bad_field: MissingFieldType
+}
+fn bad_param(a: MissingType): MissingReturn { return 1 }
+val g: AlsoMissing = 1
+fn main() {
+  val x: LocalMissing = 2
+  for i in "bad" { print(i) }
+  print(len(1))
+}

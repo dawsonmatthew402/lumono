@@ -1,0 +1,33 @@
+import { Result, Error, ok, err, is_ok, value_or, map_ok, and_then } from "../../lib/result.lum"
+
+fn double(x: int): int {
+  return x * 2
+}
+
+fn next_ok(x: int): Result<int,string> {
+  return ok(x + 1)
+}
+
+fn dyn_cb(x) {
+  return x
+}
+
+fn main() {
+  val r: Result<int,string> = ok(4)
+  val a = double
+  val b = a
+  val c = b
+  val m: Result<int,string> = map_ok(r, c)
+  val a2 = next_ok
+  val b2 = a2
+  val n: Result<int,string> = and_then(r, b2)
+  var mv = double
+  val mv2 = mv
+  val vm = map_ok(r, mv)
+  val vm2 = map_ok(r, mv2)
+  val d1 = dyn_cb
+  val d2 = d1
+  val dm = map_ok(r, d2)
+  print(value_or(m, 0) + value_or(n, 0))
+  print(is_ok(vm) + is_ok(vm2) + is_ok(dm))
+}

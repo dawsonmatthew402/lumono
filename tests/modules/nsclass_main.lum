@@ -1,0 +1,9 @@
+import "./nsclasslib.lum" as lib
+class Dog: lib.Animal {
+  fn bark(): string { return "woof" }
+}
+fn main() {
+  val d = Dog("Rex")
+  print(d.speak())
+  print(d.bark())
+}

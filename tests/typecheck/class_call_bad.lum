@@ -1,0 +1,10 @@
+class Echo {
+  value: int
+  init(value: int) { self.value = value }
+  fn set(x: int) { self.value = x }
+}
+fn main() {
+  val e: Echo = Echo(1)
+  e.set("bad")
+  print(1)
+}

@@ -1,0 +1,6 @@
+fn main() {
+  if false {
+    val bad = len(1)
+  }
+  print(len([1, 2]))
+}

@@ -1,0 +1,88 @@
+import { ok, is_ok, is_err } from "../../lib/result.lum"
+
+fn w1(r: Result<int,string>): int {
+  var n = 0
+  while r.ok {
+    val bad: string = r.value
+    n = n + 1
+    if n > 2 { break }
+  }
+  return n
+}
+
+fn w2(r: Result<int,string>): int {
+  var n = 0
+  while is_ok(r) {
+    val bad: string = r.value
+    n = n + 1
+    if n > 2 { break }
+  }
+  return n
+}
+
+fn w3(r: Result<int,string>): int {
+  var n = 0
+  while not r.ok {
+    val bad: string = r.value
+    n = n + 1
+    if n > 2 { break }
+  }
+  return n
+}
+
+fn c1(r: Result<int,string>, s: Result<int,string>): int {
+  if r.ok and s.ok {
+    val good: int = r.value
+    val bad: string = s.value
+    print(bad)
+    return good
+  }
+  return 0
+}
+
+fn c2(a: Result<int,string>, b: Result<int,string>, c: Result<int,string>): int {
+  if a.ok and b.ok and c.ok {
+    val bad: string = c.value
+    print(bad)
+    return 0
+  }
+  return 0
+}
+
+fn c3(r: Result<int,string>, s: Result<int,string>): string {
+  if not r.ok and s.ok {
+    val bad: string = r.value
+    return bad
+  }
+  return ""
+}
+
+fn or_ctrl(r: Result<int,string>, s: Result<int,string>): string {
+  if r.ok or s.ok {
+    val e1: string = r.error
+    return e1
+  }
+  if not r.ok or s.ok {
+    val e2: string = r.error
+    return e2
+  }
+  return ""
+}
+
+fn reassign_ctrl(r: Result<int,string>, other: Result<int,string>): int {
+  var n = 0
+  while r.ok {
+    n = n + 1
+    if n > 5 { break }
+    r = other
+    val back: string = r.value
+  }
+  return n
+}
+
+fn main() {
+  val r: Result<int,string> = ok(5)
+  val s: Result<int,string> = ok(6)
+  val x = w1(r) + w2(r) + w3(r) + c1(r, s) + c2(r, s, r)
+  print(x)
+}

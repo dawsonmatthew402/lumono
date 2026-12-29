@@ -1,0 +1,6 @@
+fn main() {
+  var count = 2
+  val step = 3
+  var total = count + step * 4
+  if total > 10 { print(total) }
+}

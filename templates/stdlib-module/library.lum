@@ -1,0 +1,29 @@
+// Lumono single-file library template.
+// Copy these functions into your own file, export them and import the module,
+// or replace the smoke-test main with your application.
+
+fn clamp(x, lo, hi) {
+  if x < lo { return lo }
+  if x > hi { return hi }
+  return x
+}
+
+fn max_int(a, b) {
+  if a > b { return a }
+  return b
+}
+
+fn repeat_text(s, n) {
+  var out = ""
+  var i = 0
+  while i < n {
+    out += s
+    i += 1
+  }
+  return out
+}
+
+fn main() {
+  print(clamp(15, 0, 10), clamp(-2, 0, 10), max_int(3, 7))
+  print(repeat_text("ab", 3))
+}

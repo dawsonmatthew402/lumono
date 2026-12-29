@@ -1,0 +1,28 @@
+fn dyn_exists(p) {
+  return file_exists(p)
+}
+
+fn dyn_read(p) {
+  return read_file(p)
+}
+
+fn dyn_write(p, body) {
+  write_text_raw(p, body)
+  return 0
+}
+
+fn ok_paths(): int {
+  val x = file_exists("definitely_missing_t28_a.lum")
+  return 22
+}
+
+fn never_writes(): int {
+  write_text_raw("ok_name.lum", "body")
+  val s = read_file("ok_name.lum")
+  return len(s)
+}
+
+fn main() {
+  print(ok_paths())
+  print(dyn_exists("definitely_missing_t28_b.lum"))
+}

@@ -1,0 +1,68 @@
+export class Error {
+  code
+  message
+  init(code, message) {
+    self.code = code
+    self.message = message
+  }
+}
+
+export class Result {
+  ok
+  value
+  error
+  init(ok, value, error) {
+    self.ok = ok
+    self.value = value
+    self.error = error
+  }
+}
+
+export fn ok(value) {
+  return Result(1, value, 0)
+}
+
+export fn err(code, message) {
+  val e = Error(code, message)
+  return Result(0, 0, e)
+}
+
+export fn is_ok(r) {
+  if r.ok { return 1 }
+  return 0
+}
+
+export fn is_err(r) {
+  if r.ok { return 0 }
+  return 1
+}
+
+export fn value_or(r, fallback) {
+  if r.ok { return r.value }
+  return fallback
+}
+
+export fn error_code(r, fallback) {
+  if not r.ok { return r.error.code }
+  return fallback
+}
+
+export fn map_ok(r, f) {
+  if r.ok { return ok(f(r.value)) }
+  return r
+}
+
+export fn and_then(r, f) {
+  if r.ok { return f(r.value) }
+  return r
+}
+
+export fn map_err(r, f) {
+  if r.ok { return r }
+  return err(f(r.error.code), r.error.message)
+}
+
+export fn or_else(r, f) {
+  if r.ok { return r }
+  return f(r.error)
+}

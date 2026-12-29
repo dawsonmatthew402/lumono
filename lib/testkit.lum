@@ -1,0 +1,57 @@
+export class TestSuite {
+  suite_name
+  passed
+  failed
+  failures
+  init(suite_name) {
+    self.suite_name = suite_name
+    self.passed = 0
+    self.failed = 0
+    self.failures = []
+  }
+
+  check(label, cond) {
+    if cond {
+      self.passed = self.passed + 1
+      return true
+    }
+    self.failed = self.failed + 1
+    self.failures.push(label)
+    return false
+  }
+
+  check_int(label, got, want) {
+    if got == want {
+      self.passed = self.passed + 1
+      return true
+    }
+    self.failed = self.failed + 1
+    self.failures.push(label + ": got " + str(got) + " want " + str(want))
+    return false
+  }
+
+  check_str(label, got, want) {
+    if got == want {
+      self.passed = self.passed + 1
+      return true
+    }
+    self.failed = self.failed + 1
+    self.failures.push(label + ": got " + got + " want " + want)
+    return false
+  }
+
+  report() {
+    print("suite " + self.suite_name + ": passed=" + str(self.passed) + " failed=" + str(self.failed))
+    var i = 0
+    while i < len(self.failures) {
+      print("FAIL " + self.failures[i])
+      i = i + 1
+    }
+    return self.failed
+  }
+
+  exit_code() {
+    if self.failed == 0 { return 0 }
+    return 1
+  }
+}

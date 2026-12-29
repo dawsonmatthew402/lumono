@@ -1,0 +1,7 @@
+import { add, BASE as base, Box } from "./mathutil.lum"
+fn main() {
+  print(add(2, 3))
+  print(base)
+  val b = Box(4)
+  print(b.doubled())
+}

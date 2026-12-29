@@ -1,0 +1,32 @@
+fn missing_else(x: int): int {
+  if x > 0 { return 1 }
+}
+
+fn partial_else(x: int): string {
+  if x > 0 { return "a" } else { print(x) }
+}
+
+fn empty_else(x: int): int {
+  if x > 0 { return 1 } else {}
+}
+
+fn elif_gap(x: int): string {
+  if x > 0 { return "p" } elif x < 0 { return "n" }
+}
+
+class P {
+  v: int
+  init(v: int) { self.v = v }
+  fn pick(x: int): int {
+    if x > 0 { if self.v > 0 { return x } }
+    return 0
+  }
+  fn bad_branch(x: int): int {
+    if x > 0 { return x } else { if x > -10 { return 0 } }
+  }
+}
+
+fn main() {
+  val p = P(1)
+  print(missing_else(1) + empty_else(1) + p.pick(2))
+}

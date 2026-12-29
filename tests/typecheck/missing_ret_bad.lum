@@ -1,0 +1,51 @@
+fn top_missing(): int {
+  val a = 1
+  print(a)
+}
+
+fn str_missing(): string {
+  print("hi")
+}
+
+fn list_ret_missing(): list<int> {
+  print(1)
+}
+
+class Calc {
+  base: int
+  init(b: int) {
+    self.base = b
+  }
+  fn no_ret(): int {
+    val x = self.base + 1
+    print(x)
+  }
+  bare_str(): string {
+    val s = "abc"
+  }
+  ok_if_ret(x: int): int {
+    if x > 0 { return x }
+    return 0
+  }
+  partial_ret(x: int): int {
+    if x > 0 { return x }
+  }
+}
+
+fn dynf() {
+  print(1)
+}
+
+fn void_fn(): void {
+  print(2)
+}
+
+fn cond_only(x: int): int {
+  if x > 0 { return x }
+  return 0
+}
+
+fn main() {
+  val c = Calc(4)
+  print(c.base)
+}

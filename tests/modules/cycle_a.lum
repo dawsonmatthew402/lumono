@@ -1,0 +1,3 @@
+import "./cycle_b.lum" as b
+export fn a() { return 1 }
+fn main() { print(a()) }

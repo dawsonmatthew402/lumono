@@ -1,0 +1,19 @@
+import { write_text, read_text, mkdir_path, rename_file, rename_file_ok, delete_file, delete_file_ok } from "../../lib/io.lum"
+
+fn main() {
+  val missing = delete_file("no_such_lumono_file.txt")
+  print(missing.ok, missing.error.code)
+  print(delete_file_ok("no_such_lumono_file.txt"))
+  val w = write_text("tests/_build/io_ops_a.txt", "abc")
+  print(w.ok)
+  val renamed = rename_file("tests/_build/io_ops_a.txt", "tests/_build/io_ops_b.txt")
+  print(renamed.ok, delete_file_ok("tests/_build/io_ops_a.txt"), read_text("tests/_build/io_ops_b.txt").value)
+  print(delete_file_ok("tests/_build/io_ops_b.txt"))
+  val m = mkdir_path("tests/_build/io_ops_dir")
+  print(m.ok)
+  val again = mkdir_path("tests/_build/io_ops_dir")
+  print(again.ok)
+  val nested = mkdir_path("tests/_build/io_ops_dir/sub")
+  print(nested.ok)
+  print(rename_file_ok("no_such_lumono_file.txt", "tests/_build/io_ops_c.txt"))
+}

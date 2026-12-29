@@ -1,0 +1,51 @@
+fn loop_cond(x: int): int {
+  while x > 0 { return x }
+}
+
+fn loop_break(x: int): int {
+  while true {
+    if x > 0 { break }
+    return 1
+  }
+}
+
+fn loop_brk_nested(x: int): int {
+  while true {
+    if x > 0 {
+      if x > 1 { break }
+    }
+    return 1
+  }
+}
+
+fn loop_false(): int {
+  while false { return 1 }
+}
+
+fn loop_for(): int {
+  for i in 0..3 { return i }
+}
+
+fn loop_forin(xs: list<int>): int {
+  for v in xs { return v }
+}
+
+fn loop_var_true(): int {
+  val t = true
+  while t { return 1 }
+}
+
+class LoopBox {
+  base: int
+  init(b: int) { self.base = b }
+  fn pick_loop(x: int): int {
+    while true {
+      if x > self.base { break }
+      return x
+    }
+  }
+}
+
+fn main() {
+  print(7)
+}

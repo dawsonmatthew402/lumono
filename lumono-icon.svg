@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 800" width="160" height="160">
+  <defs>
+    
+    <linearGradient id="lumono-grad" x1="15%" y1="15%" x2="85%" y2="85%">
+      <stop offset="0%" stop-color="#00f2fe" />
+      <stop offset="35%" stop-color="#00c8ff" />
+      <stop offset="70%" stop-color="#ffaa00" />
+      <stop offset="100%" stop-color="#ff7b00" />
+    </linearGradient>
+
+    
+    <filter id="soft-glow" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="30" />
+    </filter>
+  </defs>
+
+  
+  <rect width="100%" height="100%" fill="#0b0f19" />
+
+  <g transform="translate(400, 400)">
+    
+    <circle cx="0" cy="0" r="150" fill="#00f2fe" opacity="0.08" filter="url(#soft-glow)" />
+    <circle cx="0" cy="0" r="130" fill="#ffaa00" opacity="0.06" filter="url(#soft-glow)" />
+
+    
+    <path d="M 0 -250 
+             C 0 -130, 130 0, 250 0 
+             C 130 0, 0 130, 0 250 
+             C 0 130, -130 0, -250 0 
+             C -130 0, 0 -130, 0 -250 Z" fill="none" stroke="url(#lumono-grad)" stroke-width="36" stroke-linecap="round" stroke-linejoin="round" />
+
+    
+    <circle cx="0" cy="0" r="115" fill="none" stroke="url(#lumono-grad)" stroke-width="36" stroke-linecap="round" />
+  </g>
+</svg>

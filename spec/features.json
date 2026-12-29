@@ -1,0 +1,473 @@
+{
+  "language": "Lumono",
+  "spec_version": 1,
+  "updated": "2026-12-25",
+  "principles": [
+    "minimize keywords and syntax rules",
+    "consistent syntax, naming, types and standard-library behavior",
+    "prefer mature mainstream designs",
+    "allow progressive learning",
+    "prefer type inference and optional explicit types",
+    "avoid unnecessary sugar, special cases and implicit behavior",
+    "evaluate learning, implementation, maintenance and token cost",
+    "clarity over minimum character count",
+    "clear actionable diagnostics",
+    "every new feature needs a concise example and machine-readable spec"
+  ],
+  "cost_scale": {
+    "min": 1,
+    "max": 5,
+    "meaning": "1 very low, 3 medium, 5 very high"
+  },
+  "error_contract": {
+    "required": [
+      "location",
+      "problem",
+      "expected_or_actual",
+      "action"
+    ],
+    "example": "compile error: type mismatch: argument 1 of greet expects s, got i (line 10)"
+  },
+  "features": [
+    {
+      "id": "variables",
+      "name": "var / val 变量声明与赋值",
+      "level": "core",
+      "status": "implemented",
+      "syntax": "var name = expr; val name = expr",
+      "example": "var count = 0\ncount = count + 1",
+      "semantics": "var bindings are assignable; val bindings are immutable; types are inferred when not written.",
+      "cost": {
+        "learning": 1,
+        "implementation": 1,
+        "maintenance": 1,
+        "token": 1
+      },
+      "replaces_or_reuses": "none",
+      "notes": "Type annotations are optional and partial; see type_annotations."
+    },
+    {
+      "id": "integers_booleans_operators",
+      "name": "整数、布尔与运算符",
+      "level": "core",
+      "status": "implemented",
+      "syntax": "integer literals, true/false, + - * / % & | ^ << >>, comparisons, && || ! ~",
+      "example": "var total = 1 + 2 * 3\nif total > 5 { print(total) }",
+      "semantics": "64-bit signed integer arithmetic on Windows x64 and ELF64 targets; windows-x86 is 32-bit signed with silent wrap; no overflow errors. The portable semantic contract (SEMANTICS.md section 11) requires portable programs to stay in signed 32-bit range.",
+      "cost": {
+        "learning": 1,
+        "implementation": 1,
+        "maintenance": 1,
+        "token": 1
+      },
+      "replaces_or_reuses": "mainstream C-like operator semantics",
+      "notes": "Division by zero behavior is target/runtime dependent and must be specified before being standardized."
+    },
+    {
+      "id": "functions",
+      "name": "函数、参数与 return",
+      "level": "core",
+      "status": "implemented",
+      "syntax": "fn name(a, b) { return a + b }",
+      "example": "fn add(a, b) {\n  return a + b\n}\nprint(add(2, 3))",
+      "semantics": "Top-level functions may recurse and return a value; parameter types are inferred when needed.",
+      "cost": {
+        "learning": 1,
+        "implementation": 2,
+        "maintenance": 1,
+        "token": 1
+      },
+      "replaces_or_reuses": "none",
+      "notes": "IR fallback and target parameter limits differ; see LUMONO_SPEC.md."
+    },
+    {
+      "id": "control_flow",
+      "name": "if / elif / else 与 while",
+      "level": "core",
+      "status": "implemented",
+      "syntax": "if cond { } elif cond { } else { }; while cond { }",
+      "example": "var i = 0\nwhile i < 3 {\n  print(i)\n  i = i + 1\n}",
+      "semantics": "Conditional and while loops use truthy integer values; elif is the single alternative to else-if chains.",
+      "cost": {
+        "learning": 1,
+        "implementation": 1,
+        "maintenance": 1,
+        "token": 1
+      },
+      "replaces_or_reuses": "mainstream block-structured control flow",
+      "notes": "No additional loop keywords beyond while, for, break, continue."
+    },
+    {
+      "id": "for_loops",
+      "name": "数字 for 与 for-in",
+      "level": "core",
+      "status": "implemented",
+      "syntax": "for i in start..end { }; for x in iterable { }",
+      "example": "var sum = 0\nfor i in 1..4 {\n  sum = sum + i\n}",
+      "semantics": "Numeric ranges use start-inclusive, end-exclusive iteration; for-in visits list/map elements/keys according to target support.",
+      "cost": {
+        "learning": 2,
+        "implementation": 2,
+        "maintenance": 2,
+        "token": 2
+      },
+      "replaces_or_reuses": "mainstream for-range and for-each concepts",
+      "notes": "Exact end-exclusive behavior is mandatory in examples and diagnostics."
+    },
+    {
+      "id": "print",
+      "name": "print 输出",
+      "level": "core",
+      "status": "implemented",
+      "syntax": "print(value, ...)",
+      "example": "print(\"hello\", 42)",
+      "semantics": "Space-separated values followed by a newline on runtime targets; value formatting follows target runtime.",
+      "cost": {
+        "learning": 1,
+        "implementation": 1,
+        "maintenance": 1,
+        "token": 1
+      },
+      "replaces_or_reuses": "none",
+      "notes": "Bool formatting differs between the full runtime and phase-1 targets; avoid printing bool in portable examples."
+    },
+    {
+      "id": "strings",
+      "name": "字符串、拼接、len 与 str()",
+      "level": "core",
+      "status": "implemented",
+      "syntax": "string literals; + concatenation; len(s); str(int)",
+      "example": "var name = \"Lumono\"\nprint(\"hi \" + name, len(name), str(42))",
+      "semantics": "Strings are immutable values; + concatenates when a string operand is present; len returns character count; str converts int to decimal string.",
+      "cost": {
+        "learning": 2,
+        "implementation": 2,
+        "maintenance": 2,
+        "token": 2
+      },
+      "replaces_or_reuses": "mainstream string operations",
+      "notes": "Both explicit concatenation and string interpolation are implemented; prefer the clearer form for the example."
+    },
+    {
+      "id": "string_interpolation",
+      "name": "字符串插值",
+      "level": "core",
+      "status": "implemented",
+      "syntax": "\"text ${expr}\"",
+      "example": "val name = \"Lumono\"\nprint(\"hi ${name}, ${1 + 1}\")",
+      "semantics": "Embedded expressions are evaluated and stringified; literal \\${ escapes interpolation.",
+      "cost": {
+        "learning": 2,
+        "implementation": 2,
+        "maintenance": 2,
+        "token": 2
+      },
+      "replaces_or_reuses": "string concatenation and str()",
+      "notes": "Existing feature; keep examples and compiler/interpreter behavior aligned."
+    },
+    {
+      "id": "compound_assignment",
+      "name": "复合赋值",
+      "level": "core",
+      "status": "implemented",
+      "syntax": "x += expr; also -= *= /= %= &= |= ^= where supported",
+      "example": "var sum = 0\nfor i in 1..4 { sum += i }\nprint(sum)",
+      "semantics": "Compound assignment is an abbreviated read-modify-write of the target.",
+      "cost": {
+        "learning": 2,
+        "implementation": 2,
+        "maintenance": 2,
+        "token": 2
+      },
+      "replaces_or_reuses": "x = x op expr",
+      "notes": "Existing feature; do not add additional assignment forms without a cost review."
+    },
+    {
+      "id": "const_keyword",
+      "name": "const 不可变绑定",
+      "level": "core",
+      "status": "implemented",
+      "syntax": "const name = expr",
+      "example": "const limit = 3\nprint(limit)",
+      "semantics": "const is an immutable binding alias in the current implementation; val is the preferred spelling in new examples.",
+      "cost": {
+        "learning": 1,
+        "implementation": 1,
+        "maintenance": 2,
+        "token": 1
+      },
+      "replaces_or_reuses": "val",
+      "notes": "Existing compatibility form; new examples prefer val to keep one preferred spelling."
+    },
+    {
+      "id": "lists",
+      "name": "list",
+      "level": "core",
+      "status": "implemented",
+      "syntax": "[a, b, c], len(xs), xs[i], xs[i] = v, xs.push(v)",
+      "example": "var xs = [1, 2, 3]\nxs.push(4)\nprint(len(xs), xs[2])",
+      "semantics": "Ordered mutable sequence; element type currently limited to int/string in phase-1 targets.",
+      "cost": {
+        "learning": 2,
+        "implementation": 3,
+        "maintenance": 2,
+        "token": 2
+      },
+      "replaces_or_reuses": "mainstream array/list operations",
+      "notes": "Nested list values are not yet supported; do not add new list syntax before existing operations are complete."
+    },
+    {
+      "id": "maps",
+      "name": "map",
+      "level": "core",
+      "status": "partial",
+      "syntax": "{key: value, ...}, len(m), m[k], m[k] = v, m.has/get/remove/keys",
+      "example": "var m = {\"a\": 1}\nm[\"b\"] = 2\nvar ks = m.keys()\nprint(m[\"a\"], len(ks))",
+      "semantics": "String-keyed mapping; current phase-1 targets use uniform int/string values and missing get returns 0.",
+      "cost": {
+        "learning": 2,
+        "implementation": 4,
+        "maintenance": 3,
+        "token": 3
+      },
+      "replaces_or_reuses": "mainstream dictionary/map operations",
+      "notes": "Full map semantics (non-string keys, null/missing semantics, mixed values, nesting) remain future work; remove returns a boolean on every target (true/false full chain, 1/0 phase-1 print); the portable/non-portable contract is in SEMANTICS.md section 11."
+    },
+    {
+      "id": "classes",
+      "name": "class、字段、方法、继承与 super",
+      "level": "advanced",
+      "status": "implemented",
+      "syntax": "class Name: Base { field: Type; init(...) { }; fn method(...) { } }",
+      "example": "class Dog {\n  name: string\n  init(name: string) { self.name = name }\n  fn speak() { return \"woof \" + self.name }\n}",
+      "semantics": "Classes provide flattened fields, methods, init, inheritance, super calls and bound methods.",
+      "cost": {
+        "learning": 3,
+        "implementation": 4,
+        "maintenance": 3,
+        "token": 3
+      },
+      "replaces_or_reuses": "mainstream class-based OOP",
+      "notes": "Class programs currently skip full strict validation; class/closure IR support is future work."
+    },
+    {
+      "id": "closures",
+      "name": "闭包与函数值",
+      "level": "advanced",
+      "status": "implemented",
+      "syntax": "nested fn values, function values in variables/lists, indirect calls",
+      "example": "fn outer(x) {\n  fn inner(y) { return x + y }\n  return inner\n}",
+      "semantics": "Nested functions lift to closures with snapshot capture; closures support self recursion and dispatch by function id.",
+      "cost": {
+        "learning": 4,
+        "implementation": 4,
+        "maintenance": 4,
+        "token": 3
+      },
+      "replaces_or_reuses": "mainstream closures",
+      "notes": "Advanced feature; basic programs must not need it. No shared outer-variable write-back; snapshot semantics."
+    },
+    {
+      "id": "gc",
+      "name": "GC / 运行时内存管理",
+      "level": "core",
+      "status": "implemented",
+      "syntax": "no user syntax; gc() is an internal/available runtime intrinsic",
+      "example": "var s = \"a\" + \"b\"\nprint(len(s))",
+      "semantics": "Runtime allocates dynamic strings/containers and marks object graphs; users do not manually free memory.",
+      "cost": {
+        "learning": 1,
+        "implementation": 4,
+        "maintenance": 3,
+        "token": 1
+      },
+      "replaces_or_reuses": "automatic memory management",
+      "notes": "Do not expose manual memory keywords without a separate cost review."
+    },
+    {
+      "id": "type_annotations",
+      "name": "Explicit type annotations",
+      "level": "advanced",
+      "status": "partial",
+      "syntax": "optional annotations on parameters, returns, globals, and class fields; --typecheck / --typecheck=error enable warning/error checking",
+      "example": "class Point {\n  x: int\n  init(x: int) { self.x = x }\n}",
+      "semantics": "Annotation text is parsed and stored for global/local declarations, class fields, and function/method signatures; generic shapes []T, list<T>, and map<K,V> are shape/arity checked; annotation validity and equality use structured type nodes with []T equivalent to list<T> at any nesting depth, and nested generic annotations such as list<list<int>> and map<string,list<int>> parse on the compiler, self-hosted interpreter, and Python bootstrap host (>> and >= tokens are split inside annotations); list/map literal inference, index type derivation including string index, index key/type checks, loop-variable type propagation, container-method result inference (including map.get/map.remove) and argument/count checks, builtin return typing for file_exists/write_text_raw, builtin len argument count/type checks (string/list/map), builtin file_exists/read_file/write_text_raw argument count/type checks, function/constructor/method argument-count checks, numeric for-bound and for-in container checks, class constructor/method/field propagation, inherited/self/super method/field lookup, method override checks, field/index assignment checks, and assignments feed typed checks; annotated local types and inferred initializer types propagate into local checks; heterogeneous or nested-heterogeneous list/map literals (whole-literal inference unknown) have their known-typed items/keys/values checked against expected list/map element/key/value types across local/global initializers, assignments, function/constructor/method arguments, and returns (skipping unknown/dynamic non-literal items, empty literals, and internal any wildcards), and concrete int/string/bool/class expected sites also reject list/map literals at their exact literal spans, and explicit return shapes are checked (value returned from a void-annotated function or class method, or bare return in a known non-void annotated function/method; constructor init policy warns on any return value inside init since runtime discards body return values and returns the instance, while bare return is allowed in unannotated or void-annotated init and unannotated non-init methods remain dynamic; annotated known non-void non-init functions and methods whose bodies are not guaranteed to reach a value return on all paths (value return or exhaustive if/elif/else returning values; bare-return bodies skipped to avoid duplicating bare-return diagnostics) also warn type.return_mismatch at the declaration span); strict operator operand checks (type.operator_mismatch on binary -, *, /, %, &, |, ^, <<, >>, unary - and ~, and + only when neither operand is inferred string) warn at each known non-int operand expression's exact line:col:width while skipping string + concatenation (including full-x64 string + int), unary ! truthiness, comparisons, and unknown/dynamic, bool, void, or any/* operands; diagnostic codes (type.return_mismatch, type.argument_mismatch, type.assignment_mismatch, type.local_initializer_mismatch, type.initializer_mismatch, type.unknown_type, type.literal_element_mismatch, type.operator_mismatch, type.override_mismatch, type.argument_count_mismatch, type.index_key_mismatch, type.index_type_mismatch, type.unknown_member, type.unknown_method) warn under --typecheck and fail under --typecheck=error, with line diagnostics where available; unknown class member fields/methods, unknown list/map/string/int/bool member fields/methods are warned from annotated or inferred receiver types; unannotated methods remain recognized and bound-method access does not produce unknown-field warnings; unannotated code remains dynamic when no initializer type can be inferred. Type warnings/errors include the start column of the current statement when available. Single-hop immutable `val` aliases of named functions (`val f = cb`) are also resolved for map_ok/and_then callback parameter, and_then return-Result, and result-type inference; mutable var aliases and multi-hop chains are not resolved. For `||` conditions, `else` branches narrow each guardable disjunct to its inverted state (sound De Morgan narrowing via tc_narrow_disj_guards, skipping mixed &&/non-guard disjuncts); `||` then-branches remain unnarrowed.",
+      "cost": {
+        "learning": 3,
+        "implementation": 2,
+        "maintenance": 3,
+        "token": 2
+      },
+      "replaces_or_reuses": "type inference",
+      "notes": "Not a full static type system; annotation text is parsed into structured type nodes (including Result<T,E> with structural equality) for validity/equality, but AST-integrated type nodes on all nodes, non-x64 runtime diagnostic spans, user generic constraints/runtime instantiation, complete class type checking, and full local inference remain unimplemented. Checked error-mode expansion slices 1-3 added type.literal_element_mismatch, return-shape/init policies under type.return_mismatch, and type.operator_mismatch on strict arithmetic/bitwise/shift operators (fixtures container_lit_bad.lum/container_lit_ok.lum, method_ret_bad.lum/method_ret_ok.lum, op_type_bad.lum/op_type_ok.lum; 238 tests baseline); default builds without --typecheck remain unchanged. Slice 4 broadened Result guard narrowing with is_err/not is_err and &&/|| condition RHS narrowing via tc_scan_cond (typed Result receivers only; 242 tests baseline). Slice 5 adds read-only return-type inference for unannotated/partially-annotated single-parameter named Result callbacks (unannotated param 0 borrows typed receiver T; homogeneous terminal value-return bodies with closed param/global references feed map_ok/and_then result types and the and_then non-Result return check; fixtures cb_infer_ok.lum/cb_infer_bad.lum; 246 tests baseline). Variable-indirect callbacks and local-temporary callback returns remain uninferred. Slice 6 extends tc_check_container_lit so scalar/class (int/string/bool/class) expected annotations receiving list/map literals (including heterogeneous or empty literals with unknown whole-literal inference) emit the enclosing site's mismatch code at the literal's exact line:col:width (fixtures scalar_lit_ok.lum/scalar_lit_bad.lum; 250 tests baseline). Slice 7 adds while-loop and compound && if then-branch Result guard narrowing (while_conj_ok.lum/while_conj_bad.lum; 254 tests baseline). Slice 8 adds type.return_mismatch missing-return diagnostics on annotated known non-void top-level functions and non-init class methods with zero return statements at exact declaration spans (partial-path conditional fallthrough still unchecked; missing_ret_ok.lum/missing_ret_bad.lum; 258 tests baseline). Slice 9 extends missing-return analysis to partial-path fallthrough via tc_body_guarantees_return (sequential value returns and exhaustive if/elif/else), skipping bodies with bare return so bare-return diagnostics stay non-duplicated (ret_paths_ok.lum/ret_paths_bad.lum; 264 tests baseline). Slice 12 extends `value_or` fallback checks to container literals with unknown whole-literal type (`ft == \"\"`) via `tc_check_container_lit`: element/key/value mismatches warn `type.literal_element_mismatch` at item spans and scalar/class-expected list/map literal shapes warn `type.argument_mismatch` at the literal span, while `any`/`*` wildcard receivers and dynamic code remain unchecked (fixtures `vo_lit_bad.lum`/`vo_lit_ok.lum`; 285 tests baseline). Slice 13 covers numeric `for` start/stop list/map literal bounds whose whole-literal type inference is `\"\"` via `tc_check_container_lit` against `int`: emits `type.for_bound_mismatch` (`for start`/`for stop expects int, got list/map literal`) at exact literal `line:col:width` in warn and error modes, leaving unannotated/non-literal unknown bounds clean (fixtures `for_lit_bad.lum`/`for_lit_ok.lum`; 289 tests baseline). Checked typecheck slice 14 (Task 28): strict string-path builtins `file_exists`/`read_file`/`write_text_raw` now call `tc_check_container_lit` against `string` under `type.argument_mismatch` when an argument's inferred kind is unknown (`at == \"\"`), catching empty/heterogeneous list and map literals at exact literal line:col:width spans in warn and error modes while untyped non-literal arguments and default (non-typecheck) executable bytes stay unchanged. Task 29 (checked error-mode slice 15): audit confirmed method-call argument and member/index/id assignment literal paths already route through tc_check_arg_types/tc_check_container_lit; added unknown-kind (at == \"\") index literal fallback in tc_scan_expr so list/map literal map keys (type.index_key_mismatch against map key type) and list/string literal indices (type.index_type_mismatch against int) warn with exact literal line:col:width spans and reject under --typecheck=error, while untyped/dynamic index expressions and default-mode executable bytes stay unchanged. Task 30 (checked error-mode slice 16): tc_cb_target_name now resolves bounded multi-hop chains (up to 16 hops, self-alias skipped) of immutable val aliases in g_tc_cb_alias so map_ok/and_then callback parameter and Result-return checks and result-type/value_or inference work through multi-hop val callback aliases; mutable var and dynamic callback targets remain untracked and default-mode executable bytes stay unchanged. Task 31 (checked error-mode slice 17): tc_cb_infer_rtype now infers unannotated callback return types through conservative straight-line top-level immutable local val temporaries (tracking incremental local name/type lists and rejecting var, shadowing, control-flow blocks, or unknown local types by returning empty inference without warnings); downstream map_ok/and_then result inference and value_or checks apply with warn/error parity and unchanged default-mode bytes. Slice 18 adds sound missing-return loop proofs for literal `while true` loops with no body `break` (`tc_body_has_break`). Task 46: `m.keys()` returns `[]K` and `for k in m` binds `K` via `tc_container_key_type`, matching `map<K,V>` index/method key checks (sound on annotated non-string keys; string-keyed maps unchanged). Task 58: Result<T,E> ok(...) inner heterogeneous/nested literal element/key/value shape checking (tc_check_result_ok_arg) across all 7 expected-type boundaries closes Result<*,*> wildcard escape with zero dynamic-code false positives; erasure and nominal-interface phase-1 specs documented in TYPE_SYSTEM_DESIGN.md. Task 65: top-level user generic functions fn name<T>(x: T): T implemented with runtime erasure and inference-only calls; tparams stored in optional 6th g_type_decls fn field (cache-validated); --typecheck checks parametric returns and infers call argument/return substitutions via tparam type nodes. Task 66: nominal interfaces phase-1 slice implemented (interface keyword, module-local interface method signature declarations, class conformance lists, strict non-wildcard --typecheck type.interface_mismatch conformance checks, cache-serialized g_type_decls entries). Fixed subclass mpn/mpt2 type array order bug. Task 72: generic parameter binding extended to container patterns (list<T>, map<K,V>, Result<T,E> nested) via tc_gen_unify_nodes structural type-node unification; unbound tparams remain wildcard without false positives. Task 75: generic classes class Box<T> first bounded slice (runtime erasure, gclass type nodes for Box<int> type-position arguments, inference-only Box(5) constructor type inference, field/method type substitution on receivers, cls_tparams cache-serialized entries). Task 76: interface-typed value positions (x: Iface in local/global init, assignments, args, returns) with nominal class-to-interface compatibility and interface receiver method call checks; runtime erased via normal method dispatch. Task 80 adds `T: Iface` type-parameter bounds on top-level generic functions and generic classes: optional `: IfaceName` per type parameter, cache-validated parallel bounds lists (`fn` 7-field / `cls_tparams` 5-field `g_type_decls` entries), `type.bound_unknown` for undeclared bound names and `type.bound_mismatch` at generic call sites, generic constructor calls and `gclass` type arguments in annotations under `--typecheck` / `--typecheck=error`, nominal conformance via `tc_type_compat_to_expected`, erased runtime and byte-identical default compilation. Task 81 allows generic classes to extend a non-generic base class (`class C<T>: Base`) with a parse-time rejection for resolvable generic bases and a `type.generic_base_unsupported` typecheck guard for forward/module-qualified generic bases; `gclass` receivers now resolve to their base class for nominal interface conformance, and constructor `init` signatures are no longer override-checked (verified pre-existing false positive)."
+    },
+    {
+      "id": "modules_import",
+      "name": "Relative namespace modules and exports",
+      "level": "advanced",
+      "status": "partial",
+      "syntax": "import \"./lib.lum\" as lib; import { add, BASE as base } from \"./lib.lum\"; import \"mathlib/src/mathlib.lum\" as math; export var shared = 0",
+      "example": "// lib.lum\nexport fn add(a, b) { return a + b }\n// main.lum\nimport { add } from \"./lib.lum\"\nfn main() { print(add(2, 3)) }",
+      "semantics": "Relative namespace/named imports, package-qualified imports through --package name=path, top-level exports including mutable var, private names, cycle rejection, named/namespace-qualified class inheritance, and whole-program lowering are implemented. Per-compile module deduplication by canonical path and post-order topological assembly exist (mod_find/g_mod_paths/g_mod_order). A read-only --module-cache-probe flag reports the single-entry import graph, per-module raw source-byte SHA-256, export mappings, and deterministic length-prefixed AST serialization roundtrip verification without writing cache files or compiling code (probe disables --module-cache). An opt-in --module-cache <dir> flag enables a cross-process raw-AST cache (plus --module-cache-key salt and --module-cache-stats hit/miss line) that stores pre-rename/pre-rewrite declaration ASTs, export/import metadata, per-module side-table deltas (g_type_decls, g_parse_cls_types, g_local_fn_sigs), path-addressed g_node_spans entries (exact __raw_eq object identity restored on deserialization), and for_seq parse deltas. Cache entries are keyed by source SHA-256 + compiler self-binary SHA-256/--module-cache-key salt + base + schema version, wrapped in a SHA-256 integrity header, read through a hardened depth/size/character-bounded mcp_deser and structural/span-path validator before touching global state, and written only after roundtrip self-verification and g_errors==0 module load completion. Cache hits replay side-table deltas/for_seq before fresh rename_program, pkg_path_resolve, recursive import loading, export/visibility/collision/cycle checks, Result-helper tagging, type-slice mapping, and whole-program typecheck/optimization/codegen. Opt-in --module-interface-cache <dir> (standalone or with --module-cache, also pass-through in lumono_build.py) stores position-independent export_sigs headers (fn param/return annotations, val/var types, class method/field signatures and raw parent; no __m<id>_ names or line numbers) in validated/self-healing v2 if_<hash>.lumcache sidecars with context digest ctx_hash (validated against verified self if_hash, verified direct-dependency ctx_hash values and compiler/target/typecheck/strict/package context salt) and skips mod_export_sigs derivation only on context-valid hits (probe emits export_sigs from source with interface cache forced off), while whole-program rewrite/typecheck/codegen still run. Native ctx_hash uses mcp_ser SHA-256 over [LUMONO_IFCTX, 1, self_if_hash, dep_ctx_pairs, ctx_salt_hash] and is distinct in serialization from lumono_build.py JSON interface_context_sha256, which remains an unchanged --module-fingerprints report field. Verified warm/cold PE and ELF byte-identical outputs and identical --typecheck text/JSON diagnostics (including span widths); corrupt or SHA-256-valid malformed entries fall back to source and self-heal on the next successful build. Separate compilation is not implemented. Native `lumoc` also supports repeatable `--registry <dir>` flags resolving unmapped `<pkg>/<path.lum>` imports after explicit `--package` mappings: per root in `--registry` order, a direct `<dir>/<pkg>/lumono.toml` is preferred, otherwise the highest matching numeric version subdirectory `<dir>/<pkg>/<version>/lumono.toml` is selected; remote registry resolution remains in `lumono_build.py`.",
+      "cost": {
+        "learning": 3,
+        "implementation": 4,
+        "maintenance": 4,
+        "token": 3
+      },
+      "replaces_or_reuses": "single-file templates and manual source copying",
+      "notes": "Package imports require the CLI/build map. --module-cache <dir> is opt-in (default off; legacy positional CLI and self-host builds unaffected), skips lex/parse of unchanged module sources only (whole-program lowering/typecheck/codegen still run and produce identical outputs), native lumoc recursively creates missing cache directories via Windows x64 CreateDirectoryA and writes through sibling temp files plus MoveFileExA(MOVEFILE_REPLACE_EXISTING) with readback verification; unwritable paths fall back gracefully with module_cache.write_failed diagnostics, and SHA-256 integrity checks plus self-healing misses use module_cache.corrupt/module_cache.incompatible warnings (structured module_cache JSON warnings under --diagnostics=json). Standalone cache maintenance is provided by lumono_build.py --module-cache DIR --module-cache-stat (read-only JSON entry/byte/validity stats) and --module-cache-clear (mc_<64-hex>.lumcache namespace regex + resolved path containment + no symlink/recursion/filesystem-root deletion; permission failures reported in errors with exit 1). --module-interface-cache stores LUMONO_MODIF v2 context sidecars (8 fields [\"LUMONO_MODIF\", 2, src_hash, base, comp_id, export_sigs, if_hash, ctx_hash]) at if_<mcp_sha256(comp_id + '|MCIF2|' + src_hash + '|' + str(base))>.lumcache (MCIF2 filename namespace leaves MCIF1 and mc_ raw-AST entries and --module-cache-clear untouched; legacy v1 envelopes at a v2 path emit module_cache.if_incompatible and self-heal to v2; old MCIF1 files ignored without warnings). Hits validate outer SHA-256, strict mcp_deser/mc_validate_if_sigs, if_hash == mc_val_sha256(export_sigs) and ctx_hash == recomputed native context digest over verified self if_hash + sorted unique dependency verified ctx_hashes + salt hash (comp_id, g_target, g_typecheck, g_strict_strings, sorted package name=root list); only mod_export_sigs header derivation is skipped. Misses write entries only after error-free module loads via mc_write_atomic (with if_force_write in-place context self-heal); warnings are module_cache.if_corrupt (code 1), module_cache.if_incompatible (code 2 incl. legacy v1/version/metadata), module_cache.if_context (code 3 context digest mismatch, message 'interface cache context digest mismatch ...') and module_cache.if_write_failed. --module-cache-stats prints a separate 'module interface cache: hits=H misses=M' line; probe and --module-fingerprints JSON fields stay unchanged. Whole-program typecheck/lowering/codegen never skip (global merged g_type_decls typecheck cannot be memoized per-module from header digests alone; blocker documented in MODULE_SYSTEM_DESIGN.md section 10.10). Separate compilation and typecheck-level interface memoization/incremental checking remain unimplemented (MODULE_SYSTEM_DESIGN.md section 10.6-10.10). Native `--registry <dir>` resolves local packages, including highest version subdirectories; remote registry fetching stays in lumono_build.py. The mirrored `--explain modules_import` semantics string matches live `--registry` lookup: a direct `<pkg>/lumono.toml` is preferred, otherwise the highest local version subdirectory is selected. The opt-in lumono_build.py --incremental build entry reports affected modules (changed modules plus transitive dependents), auto-uses a project raw-AST cache or explicit --module-cache, and persists per-module state after a successful build. Task 56: native `lumoc --registry` supports `--constraint <pkg>=<semver_range>` (exact lumono_build range grammar incl. caret/tilde/wildcard/comma clauses), constrained direct-manifest priority with same-root subdir fall-through, source-order roots, --package precedence, and interface-cache salt isolation. Task 57: opt-in native --manifest <lumono.toml> loads [dependencies] path/version specs (lumono_build spec semantics, manifest-relative paths, --package > manifest path > --registry precedence, strict TOML validation). Native remote registry.json HTTP/JSON/archive fetching remains Python lumono_build-only (0 native http/JSON-parser/inflate symbols). Task 82 adds `export interface`: exported interface names join the module export table unrenamed so `import { Iface }` and namespace-qualified class headers resolve, class headers naming an interface from another module become deferred `cls_ifaces` conformance entries, and cross-module private interfaces are rejected (`type.interface_not_exported` for declaration type texts, clear compile error for class headers)."
+    },
+    {
+      "id": "result_error",
+      "name": "Dynamic Result and Error values",
+      "level": "advanced",
+      "status": "partial",
+      "syntax": "import { ok, err } from \"lib/result.lum\"; ok(value); err(code, message)",
+      "example": "import { ok, err } from \"lib/result.lum\"\nval r = err(\"io.not_found\", \"missing\")\nif not r.ok { print(r.error.code) }",
+      "semantics": "Dynamic Result objects expose ok/value/error; Error exposes code/message; ok(value) succeeds and err(code, message) fails. lib/io.lum adds read_text(path) (io.not_found), write_text(path, text) (io.write_failed), append_text(path, text), and copy_text(src, dst), plus Result-returning mkdir_path/mkdir_path_ok (io.mkdir_failed), rename_file/rename_file_ok (io.not_found/io.rename_failed), and delete_file/delete_file_ok (io.not_found/io.delete_failed) using full-x64 runtime helpers. Result/Error are ordinary library classes with no compiler Result syntax or exceptions. Under --typecheck, Result<T,E> annotations are structurally checked (runtime-erased): ok(v) infers Result<typeof(v),*> with wildcard error type, value_or checks fallback compatibility and infers T, and map_ok/and_then check explicit callback parameter types against T (and_then callbacks must return Result); named single-parameter callbacks without return annotations also have their return type inferred read-only (borrowing typed non-any T for an unannotated parameter and requiring a terminal value return with homogeneous closed return expressions) to type map_ok/and_then results and enforce and_then's Result return, while variable-indirect or ambiguous callbacks stay dynamic. Control-flow narrowing for bare identifier variables (if r.ok, if not r.ok/!r.ok, if is_ok(r), is_err(r), negations, and short-circuit &&/|| condition RHS guards) narrows .value to T and .error to int sentinel in ok branches, .value to int sentinel and .error to E in else/not-ok branches; un-narrowed .value is dynamic because failed results hold 0 there, and assigning r invalidates active narrowing. Guard narrowing also applies in while loop bodies (while r.ok, is_ok, is_err, and negations) and across && conjunction guards in if then-branches, never narrowing || disjunctions and dropping a variable's narrowing on reassignment. lib/io.lum also exposes Result-returning replace_text/replace_text_ok and prepend_text/prepend_text_ok text helpers (io.not_found/io.write_failed error codes). Single-hop immutable `val` aliases of named functions (`val f = cb`) are also resolved for map_ok/and_then callback parameter, and_then return-Result, and result-type inference; mutable var aliases and multi-hop chains are not resolved.",
+      "cost": {
+        "learning": 2,
+        "implementation": 2,
+        "maintenance": 2,
+        "token": 2
+      },
+      "replaces_or_reuses": "sentinel/default error conventions and existing type-annotation node layer",
+      "notes": "Dynamic runtime behavior unchanged. Typed Result support is typecheck-only (generic annotations, lib/result.lum ok/err/value_or/map_ok/and_then modeling, callback parameter checks, and bare-identifier r.ok/else/not/is_ok control-flow narrowing with un-narrowed .value dynamic); compound-boolean narrowing, remaining non-x64 runtime spans (user list index read/write bounds guards are now done on all three phase-1 backends — windows-x86, x86-64 ELF and ARM64 ELF — on AST with line:col:width static pooled messages and on IR with canonical unspanned rt.index_range text, exit 1; low-level YH/XH/AH list helpers stay unguarded for internal callers; user division/modulo-by-zero guards now also done on all three phase-1 backends with AST line:col:width and unspanned IR rt.div_zero text; IR list_get/list_set traps now also emit line:col:width via optional trailing IR span metadata; remaining: IR bin div/mod span metadata), unhooked x64 runtime spans, broader IO APIs, and exceptions remain unimplemented."
+    },
+    {
+      "id": "stdlib_helpers",
+      "name": "Standard-library helper modules",
+      "level": "intermediate",
+      "status": "partial",
+      "syntax": "import \"lib/math.lum\"; import \"lib/collections.lum\"; import \"lib/strings.lum\"; import \"lib/maps.lum\"",
+      "example": "import { sum } from \"lib/collections.lum\"\nimport { join } from \"lib/strings.lum\"\nfn main() { print(sum([1, 2, 3])); print(join([\"a\", \"b\"], \"-\")) }",
+      "semantics": "lib/math.lum provides abs/min/max/clamp/sign/pow/gcd/lcm/is_prime/is_even/is_odd/is_zero/is_negative; lib/collections.lum provides sum/contains/index_of/last_index_of/reverse/range/min_value/max_value/sort/unique/map/filter/concat/count/take/drop/slice/take_last/drop_last/any/all/reduce/find_index/flatten/first_or/last_or/zip/unzip; lib/strings.lum provides repeat/join/starts_with/ends_with/index_of/last_index_of/contains/pad_left/pad_right/substring/split/trim/trim_left/trim_right/strip_prefix/strip_suffix/count_occurrences/is_empty/is_blank/is_digit/is_alpha/is_alnum/is_whitespace/is_lower/is_upper/capitalize/is_integer/is_identifier/chomp/is_palindrome/reverse/is_ascii/is_printable/is_punctuation/strip_quotes/is_quoted/first_char_or/last_char_or/replace/parse_int/parse_bool/to_upper/to_lower; lib/maps.lum provides get_or/copy_map/without/merge/values/keys/has_value/map_values/filter_keys/filter_values/count_value/map_keys/invert; lib/time.lum provides is_leap/days_in_month/days_in_year/day_of_week/days_from_civil/civil_from_days/format_duration/format_date/format_time/format_datetime/parse_date/parse_datetime/parse_time/is_valid_date/is_valid_time/month_name/weekday_name plus windows-x64-only clock helpers now_ms (monotonic, __os_time_ms/GetTickCount64), now_unix_ms (wall-clock Unix milliseconds, __os_time_unix_ms/GetSystemTimeAsFileTime), and unix_seconds; lib/result.lum provides ok/err/is_ok/is_err/value_or/error_code/map_ok/and_then/map_err/or_else; lib/io.lum provides read_text/read_text_or/read_text_ok/write_text/write_text_ok/append_text/append_text_ok/copy_text/copy_text_ok/read_lines/read_lines_or/read_lines_ok/write_lines/write_lines_ok/append_lines/append_lines_ok. lib/io.lum also provides replace_text/replace_text_ok and prepend_text/prepend_text_ok (Result-returning text replace and prepend with io.not_found on missing read, io.write_failed on write failure, strings.replace no-op on empty pattern, and file creation on prepend to missing path). lib/io.lum additionally provides Result-returning mkdir_path (err io.mkdir_failed when target directory already exists or cannot be created) and rename_file/delete_file (err io.not_found when source/target is missing, io.rename_failed/io.delete_failed on operation failure) plus boolean *_ok convenience wrappers; tests/modules/io_file_ops.lum is pre-cleaned of BUILD/io_ops_dir and io_ops_a/b/c.txt by tests/run_tests.py before each run so repeated runs are deterministic.",
+      "cost": {
+        "learning": 1,
+        "implementation": 1,
+        "maintenance": 2,
+        "token": 1
+      },
+      "replaces_or_reuses": "manual helper functions copied into each program",
+      "notes": "Pure helper modules plus windows-x64-only monotonic/wall-clock time helpers and lib/io.lum Result-returning file/directory operations (mkdir_path/mkdir_path_ok with io.mkdir_failed on already-existing target, rename_file/rename_file_ok with io.not_found on missing source and io.rename_failed otherwise, delete_file/delete_file_ok with io.not_found on missing target and io.delete_failed otherwise); replace_text/replace_text_ok and prepend_text/prepend_text_ok added in lib/io.lum; other broader IO APIs remain unimplemented. Linux non-x64 monotonic clock slice 1: raw `__os_time_ms()` intrinsic is implemented on `linux-x64` and `linux-arm64` phase-1 AST and IR paths via raw Linux `clock_gettime(CLOCK_MONOTONIC=1)` syscall (`clock_gettime` 228 on x86-64, 113 on ARM64; `tv_sec * 1000 + tv_nsec / 1000000`), verified under deterministic `clock_gettime` emulation in `tests/elf_trap_emu.py`. `__os_time_ms` on `windows-x86`/`android-x64`, `__os_time_unix_ms` on all phase-1 targets, and the `lib/time.lum` wrapper module itself remain rejected on those targets. Linux non-x64 wall-clock slice 2: raw `__os_time_unix_ms()` is also implemented on `linux-x64` and `linux-arm64` phase-1 AST and IR paths via `clock_gettime(CLOCK_REALTIME=0)` with independent synthetic `realtime_ns` emulation and unchanged `windows-x86`/`android-*` rejection; only `lib/time.lum` wrapper portability, `windows-x86` clocks, and broader IO remain for non-x64 clocks. Windows non-x64 clock slice 3: raw `__os_time_ms()` and `__os_time_unix_ms()` are now also supported on `windows-x86` AST and IR via PE32 kernel32 IAT imports `GetTickCount` and `GetSystemTimeAsFileTime` (returning untagged 32-bit values that wrap modulo 2^32 ms — uptime ms low 32 bits and Unix epoch ms low 32 bits respectively; elapsed deltas modulo 2^32 stay exact across wraps; verified by WOW64 native execution). Only `android-*` still rejects both clock intrinsics. The `lib/time.lum` module wrapper remains windows-x64-only because transitive `lib/strings.lum` string indexing and `lib/result.lum` class member lowering are unsupported on phase-1 backends (independent of clock support). lib/io.lum also provides Result-returning append_line(path, line) / append_line_ok(path, line) with newline-boundary hygiene (io.write_failed on write failure), pure Lumono without new runtime intrinsics. lib/io.lum also provides pure-Lumono append_file(src, dst) / append_file_ok(src, dst) (Task 38): appends read_text(src) content to dst via append_text (creates dst if missing, no extra separator), returning io.not_found on missing src without touching dst and io.write_failed on write failure. Task 45: `lib/io.lum` adds `touch_file`/`touch_file_ok` pure composition helpers (`file_exists` + `write_text`) creating missing empty files and preserving existing content with stable `io.write_failed` error code. Task 51: `lib/io.lum` `append_lines(path, [])` is now an exact no-op on existing files (no stray newline/rewrite) and still creates empty missing files or reports `io.write_failed`; tested with typecheck parity. `read_file` BOM-strip and `time.lum` phase-1 non-clock blockers documented with exact evidence. Task 61: binary-exact read_binary/write_binary/copy_file and *_ok twins added in lib/io.lum using existing __os_read_file/__os_write_file intrinsics (BOM/NUL/non-UTF8/empty preserved, zero compiler/runtime changes). Task 67: pure-Lumono lib/json.lum RFC 8259 JSON parser/serializer (tagged node pairs, lossless raw non-integer numbers, last-wins json_obj_get, surrogate pairs, depth 128 guard, json.parse_error/json.depth_exceeded codes) with zero compiler/runtime changes; first JSON slice of native registry plan. Task 68: pure-Lumono lib/sha256.lum sha256_hex and sha256_file_hex SHA-256 implementation (unsigned 32-bit math in non-negative int64, decimal constants), verified against FIPS-180 KAT and Python hashlib.sha256; J3 hash-verification slice done. Task 70: lib/testkit.lum TestSuite pure-Lumono unit-test assertion/reporting class (check/check_int/check_str non-aborting, report(), exit_code() for main exit status). Task 74: lib/coop_future.lum cooperative phase-0 CoopPool/CoopFuture model (single-thread FIFO, queue_full/not_ready/await_in_worker Result codes); explicitly not OS-thread isolated-heap concurrency."
+    },
+    {
+      "id": "package_build",
+      "name": "Local project manifests and build prototype",
+      "level": "intermediate",
+      "status": "partial",
+      "syntax": "[dependencies]\nmathlib = { path = \"libs/mathlib\", version = \">=0.2.0,<0.3.0\" }\nshared = { version = \">=0.2.0,<0.3.0\" }",
+      "example": "[package]\nname = \"demo\"\nversion = \"0.1.0\"\nentry = \"src/main.lum\"\n[dependencies]\nmathlib = { path = \"libs/mathlib\" }",
+      "semantics": "lumono_build.py validates a TOML manifest, resolves local-path dependencies with optional semver constraints, resolves repeatable local-directory and remote URL registry dependencies from --registry, root [build].registries, and LUMONO_REGISTRY (CLI first, then manifest, then environment) and selects the highest matching version, can copy resolved registry packages into a content-addressed --registry-cache directory, materializes remote registry.json package files under URL-hashed cache directories before resolution with path-traversal and manifest-identity validation, preserves source-order priority for equal versions, records non-root package checksums, passes package maps to lumoc for package-qualified imports, rejects cycles/duplicates, writes deterministic lumono.lock, supports --locked lock verification, fingerprints sources plus compiler/runtime bytes and build options for a build cache, passes through CLI --typecheck or [build].typecheck (CLI wins, invalid values rejected early) and includes it in the fingerprint/options, caches validated remote registry.json files under <remote-cache>/indexes/ atomically after staging validation, also accepts registry spec archive URLs (optional archive_sha256 lower-case sha256) for external ZIP/tar/tar.gz packages (relative URLs resolved via urljoin) with content-addressed verified blobs under <remote-cache>/archives/blobs/<sha256>.zip and by-url JSON pointers under by-url/, safe per-entry ZIP/tar/tar.gz extraction (rejects traversal/absolute/backslash/symlink/non-regular members, supports root or single top-level lumono.toml layout, preserves binary assets), online pinned-blob reuse without archive re-download and corrupt-blob self-heal, and deferred blob/pointer commits only after full index staging/materialization success (failed downloads/checksum/ZIP/manifest errors never pollute caches or leave .staging dirs), skips rewriting unchanged materialized packages, cleans removed package/version directories, supports --offline to resolve remote registries strictly from cached indexes and verified cached archive blobs without network access (with clear index/archive cache-miss or tampered-blob errors, while online mode does not silently fall back on index fetch failure), supports --check --json project reports (including lock state, typecheck options, target options, package details, checksums, entry, dependencies, remote registry URLs, and offline flag) and --explain dry-run output (text or --json) of the resolved graph/lock/cache state, searched registries, remote registry URLs, and offline flag without writing lock/build artifacts (with --locked --explain --json remaining pure JSON), passes --module-cache DIR through to lumoc on actual build invocations (resolves relative DIR against project root, creates it recursively, passes --module-cache-key <sha256 of compiler binary>, rejects empty/whitespace DIR, leaves whole-program source_fingerprint and target_options unchanged) and invokes lumoc with target/build options.",
+      "cost": {
+        "learning": 2,
+        "implementation": 3,
+        "maintenance": 3,
+        "token": 2
+      },
+      "replaces_or_reuses": "manual lumoc command lines and copied dependency paths",
+      "notes": "Python prototype; remote inline-file registry indexes are cached and reusable via --offline, and --registry-cache provides content-addressed package copies. Lockfile remote content pinning is implemented: remote registry packages carry registry_url and a newline-independent per-package canonical remote_pin (sha256 of LUMONO_REMOTE_PKG1\\0 + sorted compact JSON of the registry.json spec entry), enforced by --locked online (live index) and --offline (cached index, so tampered indexes/<hash>.json is rejected as stale lockfile). External ZIP/tar/tar.gz archive download caching is implemented (content-addressed blobs + by-url pointers, archive_sha256 pinning enforced before caching and pinned under --locked via remote_pin over the canonical spec entry, --offline reuse, failure non-pollution; PACKAGE_SYSTEM.md). Native local `--registry` / `--constraint` / `--manifest` integration exists; separate compilation remains unimplemented; per-module raw-AST frontend parse caching is available via --module-cache DIR pass-through (still running whole-program codegen), with standalone cache --module-cache-stat/--module-cache-clear JSON maintenance, --module-interface-cache DIR pass-through (creates directory, rejects empty/root), and --module-fingerprints dry-run per-module/interface/graph fingerprint reports (opt-in --save-module-state; interface_sha256 is computed from position-independent export_sigs signature records and state reports add interface_context_sha256, state.interface deltas and transitive interface_affected; deliberately not used as the default build-skip key; --module-interface-cache DIR pass-through uses v2 context-validated sidecars internally without changing --module-fingerprints JSON fields, MODULE_SYSTEM_DESIGN.md section 10.10). Opt-in lumono_build.py --incremental computes per-module fingerprint deltas, prints affected modules, auto-uses a project raw-AST module cache, and persists .lumono-module-cache.json only after success; the default build path stays unchanged. Native compiler `--registry <dir>` resolves local packages by direct `<root>/<pkg>/lumono.toml` first, otherwise the highest numeric `<root>/<pkg>/<version>/` subdirectory; remote `registry.json` selection still runs through `lumono_build.py`. Native `lumoc --registry <dir>` now resolves local packages beyond direct `<root>/<pkg>/lumono.toml` (Task 27): per registry root in `--registry` order after `--package` misses, it checks direct manifest first, then selects highest numeric version `<root>/<pkg>/<version>/lumono.toml` via full-x64 `__os_list_dirs` (FindFirstFileA/FindNextFileA/FindClose gated by `g_need_list_dirs` so default user executable bytes/SHAs are unchanged), using manifest `version` (fallback subdir name) and skipping mismatched manifest `name` or manifest-less subdirs. Native `--constraint` matching is implemented; remote `registry.json` remains in `lumono_build.py`. Native --registry local version-subdir selection (Task 36) now validates strict major.minor[.patch] versions (2 or 3 numeric dot components) via reg_strict_ver_ok and scopes name/version fields to top-level or [package] section lines, skipping non-strict fallbacks and cross-section spoofs while keeping source-order root and --package priority. Native --registry Task 39: reg_pkg_name_ok rejects package components containing / or backslash or equal to ./../empty (preventing mod_norm backslash-traversal escape outside registry roots), and version-subdirectory manifests now require non-empty scoped name == <pkg> (matching lumono_build.py choose_registry_package); direct lookup, source-order roots, --package precedence, and version-to-subdir fallback unchanged. Native --registry Task 41: reg_toml_str_field also accepts single-quoted TOML literal strings for manifest name/version (alongside double-quoted strings), preserving top-level/[package] scoping and strict version rules. Task 42: native `--registry` version-subdir manifest `reg_toml_str_field` recognizes `[ package ]` bracket whitespace and trailing `#` comments (CRLF-safe), rejects malformed `[package]junk` trailers, skips unterminated string values, and scans double-quoted strings with backslash-escape awareness. Task 43: native `--registry` `reg_toml_str_field` accepts quoted basic/literal keys (`\"name\"`/`'name'`) and enforces valid post-value line trailers via shared `reg_toml_tail_ok` (rejecting trailing junk after closing quotes). Task 47: native `--registry` `reg_toml_str_field` supports root-table dotted `package.name`/`package.version` keys (bare or quoted segments, whitespace around dot) consistent with `tomllib`/`lumono_build.py` package identity. Task 49 adds TOML basic-string escape decoding (`\\uXXXX`, `\\UXXXXXXXX`, standard one-char escapes) in native `--registry` `reg_toml_str_field` with `tomllib`-verified invalid escape/non-scalar/raw-control rejection; literal single-quoted values unchanged. Task 50: native `--registry` also reads root-table single-line inline-table `package = { name = ..., version = ... }` manifests (quoted keys, basic escapes, structural skipping of other values, full inline-table delimiter/duplicate/trailer validation, root section only); native root source-order priority vs `lumono_build.py` cross-root highest-version distinction documented in `MODULE_SYSTEM_DESIGN.md` §10.11. Task 69: pure-Lumono lib/registry_json.lum offline registry.json schema/safe-path validator and pin verification helpers (registry_select_version, registry_get_spec, registry_verify_archive_sha256 over lib/json.lum and lib/sha256.lum). J1/J2/J3 offline native registry verification slices complete; remote HTTP/archive fetching stays in lumono_build.py. Task 71: opt-in toy compiler --emit-obj emits canonical COFF AMD64 .obj files (int-literal and zero-arg call return leaf functions with REL32 relocations), verified cross-object via lumono_obj.link_coff and CPU execution without touching default build_pe. Task 73: lumono_obj.py build_pe64_executable pure-Python non-ASLR PE32+ exe writer with ExitProcess import table plus link_coff addr64_base; verified end-to-end from lumoc --emit-obj objects to OS subprocess exit codes 42 and 7. Task 78: toy --emit-obj subset extended to 0..2 int params (param0 return, a+b sum, 1-arg forwarding call with stack-aligned wrapper and REL32 reloc at +5), differential-tested on CPU against regular lumoc output and cross-object forwarding."
+    },
+    {
+      "id": "tooling_diagnostics",
+      "name": "JSON diagnostic wrapper",
+      "level": "intermediate",
+      "status": "partial",
+      "syntax": "lumoc --diagnostics=json ...; python lumono_diag.py [--compiler PATH] <lumoc args...>",
+      "example": "lumoc tests/parse_col.fail.lum -o build/error.exe --diagnostics=json",
+      "semantics": "lumoc emits JSON Lines for compile/type/lex diagnostics with line, column, and additive width when --diagnostics=json is set; lumono_diag.py wraps text output into JSON diagnostics plus raw output, preserves exit codes, supports JSON Lines mode, parses optional width on compile/type/runtime lines (runtime entries include line/column/width keys), and with --context attaches source_line text and (when a column is known) source_caret with width carets to diagnostics with line numbers.",
+      "cost": {
+        "learning": 2,
+        "implementation": 2,
+        "maintenance": 2,
+        "token": 2
+      },
+      "replaces_or_reuses": "manual parsing of compiler text output",
+      "notes": "Native JSON covers compile/type/lex diagnostics; runtime columns, full expression spans, full CLI-error JSON, LSP, and debugger remain. Task 44: `lumono_diag.py` `source_for` skips all `lumoc` value-taking option values and selects only the first positional `.lum` input, and `attach_context` reads `utf-8-sig` for BOM-clean `source_line`/`source_caret` alignment. Task 54: native `lumoc --explain` (no arg lists all 24 feature ids; `<id>` prints feature/level/status/cost/syntax/semantics from an embedded table mirrored from spec/features.json with drift-enforcing tests; unknown id/extra args exit 1 cleanly). Task 62: standalone lumono_doc.py API documentation extractor over lumoc --emit-ast (lumono-doc-v1 JSON and Markdown, exported filtering and --all, exact source signatures, clean exit 2 errors). Task 64: lumono_obj.py pure-Python AMD64 COFF writer/parser (L1) and toy internal linker (L2) implementing MODULE_SYSTEM_DESIGN §10.6.1 with CPU-executed relocation verification tests; compiler backend L3 emission remains future. Task 77: lumono_test.py discovery-based compiled test runner (test_*.lum or explicit files, temp build dir cleaned in finally, test-dir cwd, passed/failed/timeout/compile_error statuses, deterministic JSON without timing fields, exit 0/1/2). Task 79: lumono_test.py --functions opt-in function-level test discovery over exported zero-arg test_* functions via lumoc --emit-ast (isolated temporary drivers importing module namespace, --match filter, deterministic output, source dirs untouched). Task 83 adds an additive per-module `types` array to `--emit-ast` with stable symbol/type records (fn/method/field/var/iface/cls_ifaces/cls_tparams, tparams, bounds, interface export flags, raw pre-rename names, deterministic order, module ownership) for LSP/doc/debugger tooling; `format` stays `lumono-ast-v1` and default compilation is unchanged."
+    },
+    {
+      "id": "tooling_formatter",
+      "name": "Conservative source formatter",
+      "level": "intermediate",
+      "status": "partial",
+      "syntax": "python lumono_fmt.py [--check | --write] file.lum; python lumono_fmt.py -",
+      "example": "python lumono_fmt.py --check src/main.lum",
+      "semantics": "Normalizes line endings, trailing whitespace, final newline, and brace-depth indentation without joining/splitting statements or changing strings/comments. \"-\" reads stdin and writes formatted source to stdout; --check compares stdin, while --write rejects stdin. With --check or --write, directory inputs are recursively expanded to .lum files.",
+      "cost": {
+        "learning": 1,
+        "implementation": 2,
+        "maintenance": 2,
+        "token": 1
+      },
+      "replaces_or_reuses": "manual whitespace cleanup",
+      "notes": "Conservative line-based formatter; span-aware formatting and non-whitespace layout normalization remain unimplemented. Task 32: format_text no longer strips trailing spaces/tabs inside an unclosed multi-line string on its opening line (uses raw.lstrip() instead of raw.strip() when next_in_string is true), keeping multi-line string content byte-identical across formatting with idempotent --check/--write/stdin behavior and unchanged compiled program output. Task 37: malformed non-UTF-8 input on files or stdin now fails cleanly with a single formatter error: message and exit code 2 (distinct from --check exit 1, no traceback, input file bytes left untouched and no partial stdout). Task 40: leading UTF-8 BOM is preserved identically across file (--check/--write) and stdin modes (format_text strips U+FEFF before line processing and re-prepends it, file reads use encoding='utf-8'), eliminating silent BOM loss on --write while keeping non-BOM formatting unchanged and idempotent. Task 48: `lumono_fmt.py` `--check`/`--write` enforce CRLF/CR-to-LF normalization contract (no pre-comparison newline erasure via `read_text` or manual `.replace`) with exact file/stdin byte parity and idempotent `--write`. Task 55 blocker check: AST-span intra-expression layout blocked on missing AST JSON span export (`--emit-ast` 0 hits in lumoc.lum); minimal next step is opt-in `--emit-ast` with line/col/width spans without touching default compile. Task 59: native lumoc --emit-ast <input.lum> opt-in pure JSON AST span tree (lumono-ast-v1, pre-rename names, line/col/width spans, strict JSON string escapes, JSONL error diagnostics exit 1, no executable written) unblocks AST-span-aware tooling. Task 60: opt-in lumono_fmt.py --ast-reflow re-indents multi-line expression continuations via lumoc --emit-ast spans (skips all string/comment-bearing spans, idempotent, default format_text output byte-identical)."
+    },
+    {
+      "id": "installer_scripts",
+      "name": "PowerShell installer and uninstaller scripts",
+      "level": "intermediate",
+      "status": "partial",
+      "syntax": "powershell -ExecutionPolicy Bypass -File install_lumono.ps1 -InstallDir PATH",
+      "example": "powershell -NoProfile -ExecutionPolicy Bypass -File .\\install_lumono.ps1 -InstallDir \"$env:LOCALAPPDATA\\Programs\\Lumono\" -AddToPath",
+      "semantics": "Copies native compiler/runtime/toolchain and lib, writes install_manifest.json with per-file SHA-256 checksums, removes stale files owned by a previous manifest on reinstall, supports -Verify to check installed files against those checksums, optionally registers HKCU .lum association and user PATH, and uninstalls only manifest-owned files/registry entries.",
+      "cost": {
+        "learning": 2,
+        "implementation": 3,
+        "maintenance": 3,
+        "token": 2
+      },
+      "replaces_or_reuses": "manual copy plus register_lumono_filetype.cmd",
+      "notes": "Script-based installer; signed MSI/MSIX/EXE packaging, clean-machine acceptance, and automatic upgrades remain unimplemented."
+    },
+    {
+      "id": "diagnostic_columns",
+      "name": "Parse/lex and type/runtime diagnostic columns and widths",
+      "level": "intermediate",
+      "status": "partial",
+      "syntax": "compile/type warning/error [code]: message (line N) (col M) [(width W)]; hooked windows-x64 runtime error [code]: message (line L) (col C) (width W)",
+      "example": "fn main() {\\n  print(1 + )\\n}\\n// -> parse error: unexpected token ) (line 2) (col 13)",
+      "semantics": "Lexer records token columns, AST expressions carry list-based [\"@span\", line, col, width] span metadata, and statements/methods/fields record identity-keyed header spans in g_node_spans. Parse/lex error text appends (col M) (width W); every type warning/error emits (line N) (col M) (width W) (expression-end width for expression checks, starting-line declaration width for type.unknown_type and type.override_mismatch). Hooked windows-x64 runtime errors (index, len, member get, member assignment, mcall/push, indirect call, div/mod zero, __rt_env_get) append (line L) (col C) (width W) via packed runtime global rt_err_span. Native and wrapper JSON include additive width fields without changing existing fields; wrapper runtime entries also gain column/width. Compiling full windows-x64 with --diagnostics=json makes runtime traps emit a JSON payload with exit_code, diagnostics[].kind/severity/code/message/line/column/width, and output instead of the default text line. Phase-1 user / and % by-zero guards emit pooled runtime error [rt.div_zero]: division by zero via existing write helpers and exit 1 (AST expr_span(e) line:col:width, IR optional trailing bin span line:col:width with legacy span-less fallback); INT_MIN / -1 overflow is intentionally unguarded (non-portable per SEMANTICS.md §11). CFG IR list_get/list_set append optional expr_span(e) as inst[1]; ir_span_field validates integer triples with [0,0,0] unspanned fallback so legacy span-less IR remains valid, cfg_opt preserves instruction objects, and --emit-ir text stays unchanged. Member assignment emits emit_rt_loc(e) before gen_rtcall(__rt_member_set) so rt.member_assign/rt.unknown_field do not inherit stale rt_err_span from an earlier hooked line; gen_rtcall hooks follow the existing convention where hooked sub-expressions inside complex base/RHS args can overwrite rt_err_span with inner span. Native runtime JSON for rt_die traps and interpreter error-code/span parity remain separate.",
+      "cost": {
+        "learning": 2,
+        "implementation": 3,
+        "maintenance": 2,
+        "token": 2
+      },
+      "replaces_or_reuses": "line-only parse/lex diagnostics",
+      "notes": "Parse/lex line:col:width, all type warning line:col:width (expression and declaration/signature spans), and hooked windows-x64 runtime line:col:width (index, len, member get, member assignment rt.member_assign/rt.unknown_field with stale-span fix, mcall/push, indirect call, div/mod zero, __rt_env_get) are implemented. Native runtime JSON trap output is implemented on full windows-x64 via --diagnostics=json (runtime JSON payload with exit_code/diagnostics/output; default text unchanged). Phase-1 user list index read/write bounds guards (code rt.index_range, static pooled per-site messages, exit 1) are implemented on windows-x86, x86-64 ELF and ARM64 ELF AST paths with line:col:width and IR paths with list span metadata line:col:width (legacy span-less IR unspanned), documented in SEMANTICS.md §11 and ERROR_HANDLING_DESIGN.md §11. Phase-1 user division/modulo-by-zero guards (code rt.div_zero, static pooled per-site messages, exit 1, INT_MIN / -1 overflow explicitly non-portable per SEMANTICS.md §11) are implemented on windows-x86, x86-64 ELF and ARM64 ELF AST paths with line:col:width and IR paths with bin span metadata line:col:width (legacy span-less fallback canonical text). IR list_get/list_set span metadata (optional trailing [line, col, width] validated by ir_span_field, compatible with cfg_opt and unchanged --emit-ir dump text) is implemented so IR list traps print the same line:col:width as AST. IR bin / and % optional span metadata is implemented (legacy span-less IR falls back to unspanned canonical text). Unhooked x64 runtime spans and native runtime JSON also remain."
+    }
+  ],
+  "deferred_or_rejected": [
+    {
+      "id": "float_any",
+      "decision": "not_in_current_scope",
+      "reason": "requires new runtime/type/formatting semantics across all targets",
+      "alternative": "integers and explicit runtime APIs when a real need is demonstrated"
+    },
+    {
+      "id": "destructuring",
+      "decision": "defer",
+      "reason": "not needed for basic programs and adds binding-pattern grammar",
+      "alternative": "explicit indexing"
+    },
+    {
+      "id": "operator_overloading",
+      "decision": "defer",
+      "reason": "large consistency and diagnostic burden across interpreters and backends",
+      "alternative": "named methods"
+    }
+  ],
+  "change_process": {
+    "required_before_implementation": [
+      "search for an existing mechanism",
+      "record the feature with an example and cost estimates in this file",
+      "state what it reuses or replaces",
+      "add basic, practical, complex and error examples with expected outputs/errors",
+      "add or reuse a copyable template (language feature, compiler module or single-file library)",
+      "add a minimal test and an error-path test when relevant",
+      "update only affected docs among LANGUAGE_SPEC.md, GRAMMAR.md, TYPE_SYSTEM.md, SEMANTICS.md, STANDARD_LIBRARY.md, AI_GUIDE.md and AGENTS.md",
+      "re-run the full test suite and self-host fixed point"
+    ]
+  }
+}

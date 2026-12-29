@@ -1,0 +1,1213 @@
+// runtime.lum - dynamic runtime for programs compiled by lumoc.lum.
+// Value model: int = (n << 1) | 1; heap pointer = aligned address (low bits 0),
+// 0 = NUL; false = 2, true = 6; object block: word0 = tagged type (string -> 2, list -> 3),
+// word1 = tagged length; string bytes start at offset 16.
+
+fn rt_str_alloc(n) {
+  val p = rt_alloc(16 + n, 0)
+  __store64(p, 0, 2)
+  __store64(p, 8, n)
+  return p
+}
+
+fn rt_str_concat(a, b) {
+  val la = __load64(a, 8)
+  val lb = __load64(b, 8)
+  val p = rt_str_alloc(la + lb)
+  // Bulk copy: full 8-byte words first (never reading or writing past the
+  // source length / destination size), then the byte tail. No allocation
+  // happens inside these loops, so no GC can observe the raw words.
+  var i = 0
+  while i + 8 <= la {
+    __store64(p, 16 + i, __load64(a, 16 + i))
+    i = i + 8
+  }
+  while i < la {
+    __store8(p, 16 + i, __load8(a, 16 + i))
+    i = i + 1
+  }
+  var j = 0
+  while j + 8 <= lb {
+    __store64(p, 16 + la + j, __load64(b, 16 + j))
+    j = j + 8
+  }
+  while j < lb {
+    __store8(p, 16 + la + j, __load8(b, 16 + j))
+    j = j + 1
+  }
+  return p
+}
+
+fn rt_str_cmp(a, b) {
+  val la = __load64(a, 8)
+  val lb = __load64(b, 8)
+  // Identical objects are equal without touching the bytes. (A word-compare
+  // skip loop was measured and dropped: it is a large win on long strings but
+  // a 2-3% self-compile regression on the compiler's short-string workload.)
+  if __raw_eq(a, b) { return 0 }
+  var m = la
+  if lb < m { m = lb }
+  var i = 0
+  while i < m {
+    val ca = __load8(a, 16 + i)
+    val cb = __load8(b, 16 + i)
+    if ca < cb { return -1 }
+    if ca > cb { return 1 }
+    i = i + 1
+  }
+  if la < lb { return -1 }
+  if la > lb { return 1 }
+  return 0
+}
+
+fn rt_to_num(v) {
+  val t = __typeof(v)
+  if t == 4 {
+    if __raw_eq(v, true) { return 1 }
+    return 0
+  }
+  return v
+}
+
+fn rt_eq(a, b) {
+  val ta = __typeof(a)
+  val tb = __typeof(b)
+  if ta == 4 or tb == 4 {
+    if (ta == 4 or ta == 1) and (tb == 4 or tb == 1) {
+      if rt_to_num(a) == rt_to_num(b) { return true }
+      return false
+    }
+  }
+  if ta != tb { return false }
+  if ta == 0 { return true }
+  if ta == 1 {
+    if a == b { return true }
+    return false
+  }
+  if ta == 2 {
+    if rt_str_cmp(a, b) == 0 { return true }
+    return false
+  }
+  if __raw_eq(a, b) { return true }
+  return false
+}
+
+fn rt_cmp(a, b) {
+  val ta = __typeof(a)
+  val tb = __typeof(b)
+  if ta == 2 and tb == 2 { return rt_str_cmp(a, b) }
+  if (ta == 1 or ta == 4) and (tb == 1 or tb == 4) {
+    val x = rt_to_num(a)
+    val y = rt_to_num(b)
+    if x < y { return -1 }
+    if x > y { return 1 }
+    return 0
+  }
+  return 0
+}
+
+fn rt_int_to_str(n) {
+  if n == 0 { return "0" }
+  var neg = false
+  var x = n
+  if x < 0 {
+    neg = true
+    x = -x
+  }
+  var cnt = 0
+  var y = x
+  while y > 0 {
+    cnt = cnt + 1
+    y = y / 10
+  }
+  var total = cnt
+  if neg { total = cnt + 1 }
+  val p = rt_str_alloc(total)
+  var pos = 16 + total - 1
+  y = x
+  while y > 0 {
+    // One division per digit: the remainder is derived from the quotient
+    // (y > 0 here, so y - q * 10 is exactly y % 10).
+    val q = y / 10
+    val d = y - q * 10
+    __store8(p, pos, 48 + d)
+    pos = pos - 1
+    y = q
+  }
+  if neg { __store8(p, 16, 45) }
+  return p
+}
+
+fn rt_to_str(v) {
+  val t = __typeof(v)
+  if t == 2 { return v }
+  if t == 0 { return "null" }
+  if t == 3 { return "<list>" }
+  if t == 4 {
+    if __raw_eq(v, true) { return "true" }
+    return "false"
+  }
+  if t == 5 { return "<map>" }
+  if t == 6 {
+    val cls = __load64(__load64(v, 24), 0)
+    val nm = __load64(__load64(cls, 24), 0)
+    return rt_str_concat("<", rt_str_concat(nm, ">"))
+  }
+  if t == 7 {
+    val nm = __load64(__load64(v, 24), 0)
+    return rt_str_concat("<class ", rt_str_concat(nm, ">"))
+  }
+  if t == 8 { return "<fn>" }
+  if t == 9 { return "<bound method>" }
+  if t == 10 { return "<super>" }
+  return rt_int_to_str(v)
+}
+
+fn rt_add(a, b) {
+  val ta = __typeof(a)
+  val tb = __typeof(b)
+  if (ta == 1 or ta == 4) and (tb == 1 or tb == 4) {
+    return rt_to_num(a) + rt_to_num(b)
+  }
+  return rt_str_concat(rt_to_str(a), rt_to_str(b))
+}
+
+fn rt_print_val(v) { __write_block(rt_to_str(v)) }
+fn rt_print_space() { __write_block(" ") }
+fn rt_print_nl() { __write_block("\n") }
+
+fn rt_list_new() {
+  val h = rt_alloc(32, 1)
+  __store64(h, 0, 3)
+  __store64(h, 8, 0)
+  __store64(h, 16, 0)
+  __store64(h, 24, rt_gc_nil())
+  val d = rt_alloc(32, 2)
+  __store64(h, 16, 4)
+  __store64(h, 24, d)
+  return h
+}
+
+fn rt_list_push(h, v) {
+  var length = __load64(h, 8)
+  var cap = __load64(h, 16)
+  if length >= cap {
+    val nc = cap * 2
+    val nd = rt_alloc(nc * 8, 2)
+    val old = __load64(h, 24)
+    var i = 0
+    while i < length {
+      __store64(nd, i * 8, __load64(old, i * 8))
+      i = i + 1
+    }
+    __store64(h, 16, nc)
+    __store64(h, 24, nd)
+  }
+  val data = __load64(h, 24)
+  __store64(data, length * 8, v)
+  __store64(h, 8, length + 1)
+  return 0
+}
+
+fn rt_index(a, i) {
+  val t = __typeof(a)
+  if t == 5 { return rt_map_get(a, i) }
+  if t != 2 and t != 3 { rt_die("runtime error [rt.index_type]: index target is not a string or list") }
+  val n = __load64(a, 8)
+  var ii = i
+  if ii < 0 { ii = n + ii }
+  if ii < 0 or ii >= n { rt_die("runtime error [rt.index_range]: index out of range") }
+  if t == 2 {
+    val p = rt_str_alloc(1)
+    __store8(p, 16, __load8(a, 16 + ii))
+    return p
+  }
+  val data = __load64(a, 24)
+  return __load64(data, ii * 8)
+}
+
+fn rt_index_set(a, i, v) {
+  val t = __typeof(a)
+  if t == 5 { return rt_map_set(a, i, v) }
+  if t != 3 { rt_die("runtime error [rt.index_assign]: cannot assign index on non-list") }
+  val n = __load64(a, 8)
+  var ii = i
+  if ii < 0 { ii = n + ii }
+  if ii < 0 or ii >= n { rt_die("runtime error [rt.index_range]: index out of range") }
+  val data = __load64(a, 24)
+  __store64(data, ii * 8, v)
+  return 0
+}
+
+fn len(v) {
+  val t = __typeof(v)
+  if t == 5 { return len(rt_map_keys_raw(v)) }
+  if t != 2 and t != 3 { rt_die("runtime error [rt.len_type]: len() expects string or list") }
+  return __load64(v, 8)
+}
+fn str(v) { return rt_to_str(v) }
+fn is_str(v) { return __typeof(v) == 2 }
+fn fdiv(a, b) { return a / b }
+fn is_list(v) { return __typeof(v) == 3 }
+
+fn rt_substr(s, start, stop) {
+  val n = __load64(s, 8)
+  if start < 0 { start = 0 }
+  if stop > n { stop = n }
+  if stop < start { stop = start }
+  val out = rt_str_alloc(stop - start)
+  var i = start
+  while i < stop {
+    __store8(out, 16 + (i - start), __load8(s, 16 + i))
+    i = i + 1
+  }
+  return out
+}
+
+fn rt_err_code(msg) {
+  val n = __load64(msg, 8)
+  if n < 17 { return "rt.unknown" }
+  var close = 15
+  while close < n {
+    if __load8(msg, 16 + close) == 93 { break }
+    close = close + 1
+  }
+  if close >= n { return "rt.unknown" }
+  return rt_substr(msg, 15, close)
+}
+
+fn rt_err_message(msg) {
+  val n = __load64(msg, 8)
+  var close = 15
+  while close < n {
+    if __load8(msg, 16 + close) == 93 { break }
+    close = close + 1
+  }
+  if close + 3 >= n { return msg }
+  return rt_substr(msg, close + 3, n)
+}
+
+fn rt_die(msg) {
+  var m = msg
+  if rt_err_span != 0 {
+    val rl = rt_err_span >> 40
+    val rc = (rt_err_span >> 20) & 1048575
+    val rw = rt_err_span & 1048575
+    if rl > 0 {
+      m = m + " (line " + str(rl) + ")"
+      if rc > 0 { m = m + " (col " + str(rc) + ")" }
+      if rw > 0 and rc > 0 { m = m + " (width " + str(rw) + ")" }
+    }
+  }
+  if rt_diag_json != 0 {
+    val code = rt_err_code(msg)
+    val detail = rt_err_message(msg)
+    var loc = "\"line\":null,\"column\":null,\"width\":null"
+    if rt_err_span != 0 {
+      val jl = rt_err_span >> 40
+      val jc = (rt_err_span >> 20) & 1048575
+      val jw = rt_err_span & 1048575
+      if jl > 0 {
+        loc = "\"line\":" + str(jl)
+        if jc > 0 { loc = loc + ",\"column\":" + str(jc) } else { loc = loc + ",\"column\":null" }
+        if jw > 0 and jc > 0 { loc = loc + ",\"width\":" + str(jw) } else { loc = loc + ",\"width\":null" }
+      }
+    }
+    __write_block("{\"exit_code\":1,\"diagnostics\":[{\"kind\":\"runtime\",\"severity\":\"error\",\"code\":\"" + code + "\",\"message\":\"" + detail + "\"," + loc + "}],\"output\":[]}\n")
+    __exit(1)
+  }
+  __write_block(m + "\n")
+  __exit(1)
+}
+
+fn rt_die_div() {
+  rt_die("runtime error [rt.div_zero]: division by zero")
+}
+
+fn rt_cstr_len(p) {
+  var i = 0
+  while __load8(p, i) != 0 { i = i + 1 }
+  return i
+}
+
+fn argv() {
+  val p = __cmdline()
+  val total = rt_cstr_len(p)
+  val res = rt_list_new()
+  var i = 0
+  var inq = false
+  while i < total {
+    val c = __load8(p, i)
+    if c == 34 {
+      inq = not inq
+      i = i + 1
+    } elif (c == 32 or c == 9) and not inq {
+      break
+    } else {
+      i = i + 1
+    }
+  }
+  while i < total {
+    while i < total {
+      val c = __load8(p, i)
+      if c == 32 or c == 9 {
+        i = i + 1
+      } else {
+        break
+      }
+    }
+    if i >= total { break }
+    val start = i
+    var j = i
+    var inq2 = false
+    while j < total {
+      val c2 = __load8(p, j)
+      if c2 == 34 {
+        inq2 = not inq2
+        j = j + 1
+      } elif (c2 == 32 or c2 == 9) and not inq2 {
+        break
+      } else {
+        j = j + 1
+      }
+    }
+    var cnt = 0
+    var t = start
+    while t < j {
+      if __load8(p, t) != 34 { cnt = cnt + 1 }
+      t = t + 1
+    }
+    val s = rt_str_alloc(cnt)
+    var q = 0
+    t = start
+    while t < j {
+      val c3 = __load8(p, t)
+      if c3 != 34 {
+        __store8(s, 16 + q, c3)
+        q = q + 1
+      }
+      t = t + 1
+    }
+    rt_list_push(res, s)
+    i = j
+  }
+  return res
+}
+
+fn read_file(path) {
+  val n = __load64(path, 8)
+  val buf = rt_alloc(n + 1, 3)
+  var i = 0
+  while i < n {
+    __store8(buf, i, __load8(path, 16 + i))
+    i = i + 1
+  }
+  __store8(buf, n, 0)
+  val s = __os_read_file(buf)
+  if __typeof(s) == 0 { return "" }
+  val m = __load64(s, 8)
+  if m >= 3 {
+    if __load8(s, 16) == 239 and __load8(s, 17) == 187 and __load8(s, 18) == 191 {
+      val k = m - 3
+      val p = rt_str_alloc(k)
+      var j = 0
+      while j < k {
+        __store8(p, 16 + j, __load8(s, 16 + 3 + j))
+        j = j + 1
+      }
+      return p
+    }
+  }
+  return s
+}
+
+fn file_exists(path) {
+  val n = __load64(path, 8)
+  val buf = rt_alloc(n + 1, 3)
+  var i = 0
+  while i < n {
+    __store8(buf, i, __load8(path, 16 + i))
+    i = i + 1
+  }
+  __store8(buf, n, 0)
+  // Metadata-only existence probe: opens the path with the same access/share
+  // flags as read_file and closes it immediately, never reading file bytes.
+  return __os_file_exists(buf)
+}
+
+fn write_bytes(path, lst) {
+  val n = __load64(lst, 8)
+  val buf = rt_alloc(n, 3)
+  val data = __load64(lst, 24)
+  var i = 0
+  while i < n {
+    __store8(buf, i, __low_byte(__load64(data, i * 8)))
+    i = i + 1
+  }
+  val pn = __load64(path, 8)
+  val pbuf = rt_alloc(pn + 1, 3)
+  var j = 0
+  while j < pn {
+    __store8(pbuf, j, __load8(path, 16 + j))
+    j = j + 1
+  }
+  __store8(pbuf, pn, 0)
+  __os_write_file(pbuf, buf, n)
+  return 0
+}
+
+fn write_text_raw(path, text) {
+  val n = __load64(text, 8)
+  val buf = rt_alloc(n, 3)
+  var i = 0
+  while i < n {
+    __store8(buf, i, __load8(text, 16 + i))
+    i = i + 1
+  }
+  val pn = __load64(path, 8)
+  val pbuf = rt_alloc(pn + 1, 3)
+  var j = 0
+  while j < pn {
+    __store8(pbuf, j, __load8(path, 16 + j))
+    j = j + 1
+  }
+  __store8(pbuf, pn, 0)
+  __os_write_file(pbuf, buf, n)
+  return 0
+}
+
+fn rt_mkdir_path(path) {
+  val pn = __load64(path, 8)
+  val pbuf = rt_alloc(pn + 1, 3)
+  var j = 0
+  while j < pn {
+    __store8(pbuf, j, __load8(path, 16 + j))
+    j = j + 1
+  }
+  __store8(pbuf, pn, 0)
+  var i = 1
+  while i < pn {
+    val c = __load8(pbuf, i)
+    if c == 47 or c == 92 {
+      __store8(pbuf, i, 0)
+      __os_mkdir(pbuf)
+      __store8(pbuf, i, c)
+    }
+    i = i + 1
+  }
+  return __os_mkdir(pbuf)
+}
+
+fn rt_rename_path(from, to) {
+  val fn = __load64(from, 8)
+  val fbuf = rt_alloc(fn + 1, 3)
+  var j = 0
+  while j < fn {
+    __store8(fbuf, j, __load8(from, 16 + j))
+    j = j + 1
+  }
+  __store8(fbuf, fn, 0)
+  val tn = __load64(to, 8)
+  val tbuf = rt_alloc(tn + 1, 3)
+  j = 0
+  while j < tn {
+    __store8(tbuf, j, __load8(to, 16 + j))
+    j = j + 1
+  }
+  __store8(tbuf, tn, 0)
+  return __os_rename(fbuf, tbuf)
+}
+
+fn rt_delete_path(path) {
+  val pn = __load64(path, 8)
+  val pbuf = rt_alloc(pn + 1, 3)
+  var j = 0
+  while j < pn {
+    __store8(pbuf, j, __load8(path, 16 + j))
+    j = j + 1
+  }
+  __store8(pbuf, pn, 0)
+  return __os_delete(pbuf)
+}
+
+// ---------------- GC: mark-sweep over conservative stack + globals ----------------
+// Block layout: [magic int][meta int: size | kind(2bit) | mark(bit2)][payload...]
+// kinds: 0 = string/opaque, 1 = list handle, 2 = list data array, 3 = raw buffer
+val GC_MAGIC = 1234567890123
+
+var rt_gc_alloced = 0
+var rt_err_span = 0
+var rt_diag_json = 0
+var rt_gc_limit = 33554432
+var rt_gc_heads = rt_make_heads()
+
+fn rt_make_heads() {
+  val h = []
+  var i = 0
+  while i < 256 {
+    h.push(rt_gc_nil())
+    i = i + 1
+  }
+  return h
+}
+
+fn rt_gc_nil() {
+  val z = 0
+}
+
+fn rt_gc_run() {
+  if __raw_eq(rt_gc_heads, rt_gc_nil()) {
+    rt_gc_alloced = 0
+    return 0
+  }
+  val hstart = __heap_start()
+  var p = hstart
+  val end = __heap_ptr()
+  while __raw_lt(p, end) {
+    val meta = __load64(p, 8)
+    val sz = meta & -16
+    if sz == 0 { break }
+    __store64(p, 8, meta & -5)
+    p = __raw_add(p, sz)
+  }
+  val rootp = __gc_roots_ptr()
+  val rootn = __gc_root_count()
+  var i = 0
+  while i < rootn {
+    val gv = __load64(__load64(rootp, i * 8), 0)
+    if __raw_and_zero(gv, 7) {
+      if __raw_lt(hstart, gv) and __raw_lt(gv, end) { rt_gc_mark_any(gv) }
+    }
+    i = i + 1
+  }
+  var s = __stack_ptr()
+  val stop = __stack_top()
+  while __raw_lt(s, stop) {
+    val sv = __load64(s, 0)
+    if __raw_and_zero(sv, 7) {
+      if __raw_lt(hstart, sv) and __raw_lt(sv, end) { rt_gc_mark_any(sv) }
+    }
+    s = __raw_add(s, 8)
+  }
+  val hd = rt_gc_heads
+  if not __raw_eq(hd, rt_gc_nil()) {
+    var hi = 0
+    while hi < 256 {
+      hd[hi] = rt_gc_nil()
+      hi = hi + 1
+    }
+  }
+  p = __heap_start()
+  var live = 0
+  while __raw_lt(p, end) {
+    val meta = __load64(p, 8)
+    val sz = meta & -16
+    if sz == 0 { break }
+    if (meta & 4) != 0 {
+      __store64(p, 8, meta & -5)
+      live = live + sz
+    } else {
+      val pay = __raw_add(p, 16)
+      var fc = sz / 16
+      if fc > 255 { fc = 255 }
+      val heads = rt_gc_heads
+      __store64(p, 0, rt_gc_nil())
+      __store64(pay, 0, heads[fc])
+      heads[fc] = pay
+    }
+    p = __raw_add(p, sz)
+  }
+  rt_gc_limit = live * 2 + 33554432
+  rt_gc_alloced = 0
+  return 0
+}
+
+fn rt_gc_mark_any(v) {
+  if __raw_eq(v, rt_gc_nil()) { return }
+  if not __raw_and_zero(v, 7) { return }
+  val start = __heap_start()
+  val end = __heap_ptr()
+  if __raw_lt(v, start) { return }
+  if not __raw_lt(v, end) { return }
+  val hdr = __raw_add(v, -16)
+  if __raw_lt(hdr, start) { return }
+  if not __raw_lt(hdr, end) { return }
+  val magic = __load64(hdr, 0)
+  if not __raw_eq(magic, GC_MAGIC) { return }
+  val meta = __load64(hdr, 8)
+  val sz = meta & -16
+  if sz == 0 { return }
+  if not __raw_lt(v, __raw_add(hdr, sz)) { return }
+  if (meta & 4) != 0 { return }
+  __store64(hdr, 8, meta | 4)
+  if (meta & 3) == 1 {
+    val data = __load64(v, 24)
+    if __raw_eq(data, rt_gc_nil()) { return }
+    rt_gc_mark_any(data)
+    val cnt = __load64(v, 8)
+    var j = 0
+    while j < cnt {
+      val el = __load64(data, j * 8)
+      if __raw_and_zero(el, 7) { rt_gc_mark_any(el) }
+      j = j + 1
+    }
+  }
+  return
+}
+
+fn rt_free_take(total, kind) {
+  val heads = rt_gc_heads
+  if __raw_eq(heads, rt_gc_nil()) { return rt_gc_nil() }
+  var c = total / 16
+  if c > 255 { c = 255 }
+  var cmax = c + 8
+  if cmax > 256 { cmax = 256 }
+  while c < cmax {
+    var cur = heads[c]
+    if c < 255 {
+      if not __raw_eq(cur, rt_gc_nil()) {
+        val hdr = __raw_add(cur, -16)
+        val meta = __load64(hdr, 8)
+        val next = __load64(cur, 0)
+        heads[c] = next
+        __store64(hdr, 0, GC_MAGIC)
+        __store64(hdr, 8, (meta & -16) | kind)
+        return cur
+      }
+    } else {
+      var prev = rt_gc_nil()
+      while not __raw_eq(cur, rt_gc_nil()) {
+        val hdr = __raw_add(cur, -16)
+        val meta = __load64(hdr, 8)
+        val sz = meta & -16
+        if sz >= total {
+          val next = __load64(cur, 0)
+          if __raw_eq(prev, rt_gc_nil()) {
+            heads[255] = next
+          } else {
+            __store64(prev, 0, next)
+          }
+          __store64(hdr, 0, GC_MAGIC)
+          __store64(hdr, 8, (meta & -16) | kind)
+          return cur
+        }
+        prev = cur
+        cur = __load64(cur, 0)
+      }
+    }
+    c = c + 1
+  }
+  return rt_gc_nil()
+}
+
+fn rt_alloc(n, kind) {
+  var rounded = (n + 15) & -16
+  if rounded == 0 { rounded = 16 }
+  val total = 16 + rounded
+  if rt_gc_alloced + total > rt_gc_limit { rt_gc_run() }
+  rt_gc_alloced = rt_gc_alloced + total
+  val p = rt_free_take(total, kind)
+  if not __raw_eq(p, rt_gc_nil()) { return p }
+  val q = __alloc(n)
+  val hdr = __raw_add(q, -16)
+  val meta = __load64(hdr, 8)
+  __store64(hdr, 8, (meta & -16) | kind)
+  return q
+}
+
+// ---------------- native object model: map / class / instance / closure ----------------
+// Type codes (word0 of object block): 0 null, 1 int, 2 string, 3 list, 4 bool,
+// 5 map, 6 instance, 7 class, 8 closure, 9 bound method, 10 super proxy.
+
+var rt_call_id = 0
+var rt_call_env = rt_gc_nil()
+
+fn rt_map_keys_raw(m) { return __load64(__load64(m, 24), 0) }
+fn rt_map_vals_raw(m) { return __load64(__load64(m, 24), 8) }
+fn rt_map_buckets_raw(m) { return __load64(__load64(m, 24), 16) }
+
+fn rt_map_hash(k) {
+  if __typeof(k) != 2 { return 0 }
+  val n = __load64(k, 8)
+  var h = 2166136261
+  var i = 0
+  while i < n {
+    h = h ^ __load8(k, 16 + i)
+    h = (h * 16777619) & 2147483647
+    i = i + 1
+  }
+  return h % 64
+}
+
+fn rt_map_find_key(m, k) {
+  val ks = rt_map_keys_raw(m)
+  val bs = rt_map_buckets_raw(m)
+  if len(bs) == 0 {
+    var li = 0
+    while li < len(ks) {
+      if ks[li] == k { return li }
+      li = li + 1
+    }
+    return -1
+  }
+  val bk = bs[rt_map_hash(k)]
+  var j = 0
+  while j < len(bk) {
+    val idx = bk[j]
+    if idx < len(ks) {
+      if ks[idx] == k { return idx }
+    }
+    j = j + 1
+  }
+  return -1
+}
+
+fn rt_map_new() {
+  val m = [[], [], []]
+  __store64(m, 0, 5)
+  return m
+}
+
+fn rt_map_get(m, k) {
+  val vs = rt_map_vals_raw(m)
+  val found = rt_map_find_key(m, k)
+  if found >= 0 { return vs[found] }
+  rt_die("runtime error [rt.key_missing]: key not found")
+  return rt_gc_nil()
+}
+
+fn rt_map_get_soft(m, k) {
+  val vs = rt_map_vals_raw(m)
+  val found = rt_map_find_key(m, k)
+  if found >= 0 { return vs[found] }
+  return rt_gc_nil()
+}
+
+fn rt_map_set(m, k, v) {
+  val ks = rt_map_keys_raw(m)
+  val vs = rt_map_vals_raw(m)
+  val bs = rt_map_buckets_raw(m)
+  val found = rt_map_find_key(m, k)
+  if found >= 0 {
+    vs[found] = v
+    return v
+  }
+  ks.push(k)
+  vs.push(v)
+  if len(bs) == 0 {
+    if len(ks) >= 8 {
+      var bi = 0
+      while bi < 64 {
+        bs.push([])
+        bi = bi + 1
+      }
+      var si = 0
+      while si < len(ks) {
+        bs[rt_map_hash(ks[si])].push(si)
+        si = si + 1
+      }
+    }
+  } else {
+    bs[rt_map_hash(k)].push(len(ks) - 1)
+  }
+  return v
+}
+
+fn rt_map_has(m, k) {
+  if rt_map_find_key(m, k) >= 0 { return true }
+  return false
+}
+
+fn rt_map_remove(m, k) {
+  val ks = rt_map_keys_raw(m)
+  val vs = rt_map_vals_raw(m)
+  val old_bs = rt_map_buckets_raw(m)
+  val found = rt_map_find_key(m, k)
+  if found < 0 { return false }
+  val n = len(ks)
+  val nks = []
+  val nvs = []
+  val nbs = []
+  var j = 0
+  while j < n {
+    if j != found {
+      nks.push(ks[j])
+      nvs.push(vs[j])
+    }
+    j = j + 1
+  }
+  if len(old_bs) > 0 and len(nks) >= 8 {
+    var bi = 0
+    while bi < 64 {
+      nbs.push([])
+      bi = bi + 1
+    }
+    var si = 0
+    while si < len(nks) {
+      nbs[rt_map_hash(nks[si])].push(si)
+      si = si + 1
+    }
+  }
+  val d = __load64(m, 24)
+  __store64(d, 0, nks)
+  __store64(d, 8, nvs)
+  __store64(d, 16, nbs)
+  return true
+}
+
+fn __rt_iter_len(v) {
+  if __typeof(v) == 5 { return len(rt_map_keys_raw(v)) }
+  return len(v)
+}
+
+fn __rt_iter_get(v, i) {
+  if __typeof(v) == 5 { return rt_index(rt_map_keys_raw(v), i) }
+  return rt_index(v, i)
+}
+
+fn __rt_closure(id, env) {
+  val c = [id, env]
+  __store64(c, 0, 8)
+  return c
+}
+
+fn __rt_env_new(parent) {
+  return [parent, [], []]
+}
+
+fn __rt_frame_bind(parent, name, v) {
+  return [parent, [name], [v]]
+}
+
+fn __rt_frame_new(parent, names) {
+  val ns = []
+  val vals = []
+  var i = 0
+  while i < len(names) {
+    ns.push(names[i])
+    vals.push(rt_gc_nil())
+    i = i + 1
+  }
+  return [parent, ns, vals]
+}
+
+fn __rt_frame_new_v(parent, names, v) {
+  val ns = []
+  val vals = []
+  var i = 0
+  while i < len(names) {
+    ns.push(names[i])
+    if i == 0 {
+      vals.push(v)
+    } else {
+      vals.push(rt_gc_nil())
+    }
+    i = i + 1
+  }
+  return [parent, ns, vals]
+}
+
+fn __rt_env_declare(env, name) {
+  env[1].push(name)
+  env[2].push(rt_gc_nil())
+  return 0
+}
+
+fn __rt_env_get_slot(env, i) {
+  return env[2][i]
+}
+
+fn __rt_env_set_slot(env, i, v) {
+  env[2][i] = v
+  return v
+}
+
+fn __rt_env_get_or(env, name, fallback) {
+  var e = env
+  while not __raw_eq(e, rt_gc_nil()) {
+    val ns = e[1]
+    var i = 0
+    while i < len(ns) {
+      if ns[i] == name { return e[2][i] }
+      i = i + 1
+    }
+    e = e[0]
+  }
+  return fallback
+}
+
+fn __rt_env_get(env, name) {
+  var e = env
+  while not __raw_eq(e, rt_gc_nil()) {
+    val ns = e[1]
+    var i = 0
+    while i < len(ns) {
+      if ns[i] == name { return e[2][i] }
+      i = i + 1
+    }
+    e = e[0]
+  }
+  rt_die("runtime error [rt.undefined_variable]: undefined variable " + name)
+  return rt_gc_nil()
+}
+
+fn __rt_env_set(env, name, v) {
+  var e = env
+  while not __raw_eq(e, rt_gc_nil()) {
+    val ns = e[1]
+    var i = 0
+    while i < len(ns) {
+      if ns[i] == name {
+        e[2][i] = v
+        return v
+      }
+      i = i + 1
+    }
+    e = e[0]
+  }
+  env[1].push(name)
+  env[2].push(v)
+  return v
+}
+
+fn __rt_env_set_or(env, name, v) {
+  var e = env
+  while not __raw_eq(e, rt_gc_nil()) {
+    val ns = e[1]
+    var i = 0
+    while i < len(ns) {
+      if ns[i] == name {
+        e[2][i] = v
+        return true
+      }
+      i = i + 1
+    }
+    e = e[0]
+  }
+  return false
+}
+
+fn rt_class_data(c) { return __load64(c, 24) }
+fn rt_class_parent(c) { return __load64(rt_class_data(c), 8) }
+fn rt_class_fields_raw(c) { return __load64(rt_class_data(c), 16) }
+fn rt_class_mnames(c) { return __load64(rt_class_data(c), 24) }
+fn rt_class_mclosures(c) { return __load64(rt_class_data(c), 32) }
+
+fn __rt_class_build(name, parent, fields, mflat) {
+  val mns = []
+  val mcs = []
+  var i = 0
+  while i < len(mflat) {
+    mns.push(mflat[i])
+    mcs.push(mflat[i + 1])
+    i = i + 2
+  }
+  val c = [name, parent, fields, mns, mcs]
+  __store64(c, 0, 7)
+  return c
+}
+
+fn rt_inst_new(cls) {
+  val chain = []
+  var c = cls
+  while not __raw_eq(c, rt_gc_nil()) {
+    chain.push(c)
+    c = rt_class_parent(c)
+  }
+  val names = []
+  var i = len(chain) - 1
+  while i >= 0 {
+    val fs = rt_class_fields_raw(chain[i])
+    var j = 0
+    while j < len(fs) {
+      names.push(fs[j])
+      j = j + 1
+    }
+    i = i - 1
+  }
+  val vals = []
+  var k = 0
+  while k < len(names) {
+    vals.push(rt_gc_nil())
+    k = k + 1
+  }
+  val obj = [cls, names, vals]
+  __store64(obj, 0, 6)
+  return obj
+}
+
+fn rt_find_method(cls, name) {
+  var c = cls
+  while not __raw_eq(c, rt_gc_nil()) {
+    val mns = rt_class_mnames(c)
+    val mcs = rt_class_mclosures(c)
+    var i = 0
+    val n = len(mns)
+    while i < n {
+      if mns[i] == name { return [mcs[i], c] }
+      i = i + 1
+    }
+    c = rt_class_parent(c)
+  }
+  return rt_gc_nil()
+}
+
+fn __rt_member_get(obj, name) {
+  val t = __typeof(obj)
+  if t == 6 {
+    val d = __load64(obj, 24)
+    val names = __load64(d, 8)
+    val vals = __load64(d, 16)
+    var i = 0
+    while i < len(names) {
+      if names[i] == name { return vals[i] }
+      i = i + 1
+    }
+    val cls = __load64(d, 0)
+    val mi = rt_find_method(cls, name)
+    if not __raw_eq(mi, rt_gc_nil()) {
+      val b = [obj, mi[0], mi[1]]
+      __store64(b, 0, 9)
+      return b
+    }
+    rt_die("runtime error [rt.unknown_member]: unknown member ." + name)
+    return rt_gc_nil()
+  }
+  if t == 10 {
+    val d = __load64(obj, 24)
+    val o2 = __load64(d, 0)
+    val pc = __load64(d, 8)
+    val mi = rt_find_method(pc, name)
+    if not __raw_eq(mi, rt_gc_nil()) {
+      val b = [o2, mi[0], mi[1]]
+      __store64(b, 0, 9)
+      return b
+    }
+    rt_die("runtime error [rt.unknown_member]: unknown member ." + name)
+    return rt_gc_nil()
+  }
+  rt_die("runtime error [rt.unknown_member]: unknown member ." + name)
+  return rt_gc_nil()
+}
+
+fn __rt_member_set(obj, name, v) {
+  if __typeof(obj) != 6 { rt_die("runtime error [rt.member_assign]: cannot assign member on non-instance") }
+  val d = __load64(obj, 24)
+  val names = __load64(d, 8)
+  val vals = __load64(d, 16)
+  var i = 0
+  while i < len(names) {
+    if names[i] == name {
+      vals[i] = v
+      return v
+    }
+    i = i + 1
+  }
+  rt_die("runtime error [rt.unknown_field]: unknown field ." + name)
+  return rt_gc_nil()
+}
+
+fn rt_arg(args, i) {
+  if i < len(args) { return args[i] }
+  return rt_gc_nil()
+}
+
+fn rt_bind_env(cenv, obj, parentcls) {
+  var sv = rt_gc_nil()
+  if not __raw_eq(parentcls, rt_gc_nil()) {
+    val s = [obj, parentcls]
+    __store64(s, 0, 10)
+    sv = s
+  }
+  return [cenv, ["self", "super"], [obj, sv]]
+}
+
+fn __rt_dispatch_args(args) {
+  val a0 = rt_arg(args, 0)
+  val a1 = rt_arg(args, 1)
+  val a2 = rt_arg(args, 2)
+  val a3 = rt_arg(args, 3)
+  val a4 = rt_arg(args, 4)
+  val a5 = rt_arg(args, 5)
+  val a6 = rt_arg(args, 6)
+  val a7 = rt_arg(args, 7)
+  val a8 = rt_arg(args, 8)
+  val a9 = rt_arg(args, 9)
+  val a10 = rt_arg(args, 10)
+  val a11 = rt_arg(args, 11)
+  val a12 = rt_arg(args, 12)
+  val a13 = rt_arg(args, 13)
+  val a14 = rt_arg(args, 14)
+  val a15 = rt_arg(args, 15)
+  return __rt_dispatch(a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14, a15)
+}
+
+fn __rt_call_list(f, args) {
+  val t = __typeof(f)
+  if t == 8 {
+    val d = __load64(f, 24)
+    rt_call_id = __load64(d, 0)
+    rt_call_env = __load64(d, 8)
+    return __rt_dispatch_args(args)
+  }
+  if t == 9 {
+    val d = __load64(f, 24)
+    val obj = __load64(d, 0)
+    val clo = __load64(d, 8)
+    val defc = __load64(d, 16)
+    val cd = __load64(clo, 24)
+    rt_call_id = __load64(cd, 0)
+    rt_call_env = rt_bind_env(__load64(cd, 8), obj, rt_class_parent(defc))
+    return __rt_dispatch_args(args)
+  }
+  if t == 7 {
+    val inst = rt_inst_new(f)
+    val mi = rt_find_method(f, "init")
+    if not __raw_eq(mi, rt_gc_nil()) {
+      val clo = mi[0]
+      val defc = mi[1]
+      val cd = __load64(clo, 24)
+      rt_call_id = __load64(cd, 0)
+      rt_call_env = rt_bind_env(__load64(cd, 8), inst, rt_class_parent(defc))
+      __rt_dispatch_args(args)
+    }
+    return inst
+  }
+  rt_die("runtime error [rt.not_callable]: value is not callable")
+  return rt_gc_nil()
+}
+
+fn __rt_mcall(obj, name, args) {
+  val t = __typeof(obj)
+  if t == 6 or t == 10 {
+    var obj2 = obj
+    var cls = obj
+    if t == 6 {
+      cls = __load64(__load64(obj, 24), 0)
+    } else {
+      val d0 = __load64(obj, 24)
+      obj2 = __load64(d0, 0)
+      cls = __load64(d0, 8)
+    }
+    val mi = rt_find_method(cls, name)
+    if __raw_eq(mi, rt_gc_nil()) {
+      rt_die("runtime error [rt.unknown_method]: unknown method ." + name)
+    }
+    val clo = mi[0]
+    val defc = mi[1]
+    val cd = __load64(clo, 24)
+    rt_call_id = __load64(cd, 0)
+    rt_call_env = rt_bind_env(__load64(cd, 8), obj2, rt_class_parent(defc))
+    return __rt_dispatch_args(args)
+  }
+  if t == 5 {
+    if name == "has" { return rt_map_has(obj, rt_arg(args, 0)) }
+    if name == "get" { return rt_map_get_soft(obj, rt_arg(args, 0)) }
+    if name == "remove" { return rt_map_remove(obj, rt_arg(args, 0)) }
+    if name == "keys" { return rt_map_keys_raw(obj) }
+    if name == "len" { return len(rt_map_keys_raw(obj)) }
+  }
+  if name == "len" { return len(obj) }
+  rt_die("runtime error [rt.unknown_method]: unknown method ." + name)
+  return rt_gc_nil()
+}

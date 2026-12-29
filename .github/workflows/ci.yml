@@ -1,0 +1,63 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Verify self-host byte-identical fixed point
+        shell: pwsh
+        run: |
+          .\lumoc.exe lumoc.lum lumoc_check.exe runtime.lum
+          $orig = (Get-FileHash .\lumoc.exe -Algorithm SHA256).Hash
+          $rebuilt = (Get-FileHash .\lumoc_check.exe -Algorithm SHA256).Hash
+          Remove-Item .\lumoc_check.exe -Force
+          Write-Host "lumoc.exe : $orig"
+          Write-Host "rebuilt   : $rebuilt"
+          if ($orig -ne $rebuilt) {
+            throw "Self-host fixed point mismatch!"
+          }
+
+      - name: Run regression test suite
+        run: python tests\run_tests.py
+
+      - name: Run runnable feature examples
+        run: python tests\run_examples.py
+
+      - name: Validate reusable templates
+        run: python templates\check_templates.py
+
+      - name: Check documentation language policy
+        run: python tests\check_docs_language.py
+
+  linux-interpreter:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run cross-platform self-hosted interpreter smoke checks
+        run: |
+          python3 lumono_interp.py lumono_self.lum hello_world.lum
+          python3 lumono_interp.py lumono_self.lum selfhost_demo.lum
+
+      - name: Check documentation language policy
+        run: python3 tests/check_docs_language.py

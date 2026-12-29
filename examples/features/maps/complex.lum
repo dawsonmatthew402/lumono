@@ -1,0 +1,19 @@
+fn main() {
+  var words = ["a", "b", "a", "c", "b", "a"]
+  var counts = {}
+  for w in words {
+    if counts.has(w) {
+      counts[w] = counts[w] + 1
+    } else {
+      counts[w] = 1
+    }
+  }
+  print(len(counts), counts["a"], counts["b"], counts["c"])
+  var keys = counts.keys()
+  var out = ""
+  for i in 0..len(keys) {
+    if i > 0 { out += "," }
+    out += keys[i]
+  }
+  print(out)
+}

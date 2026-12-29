@@ -1,0 +1,35 @@
+import { Result, Error, ok, err, is_ok, value_or, map_ok, and_then } from "../../lib/result.lum"
+
+fn takes_s(s: string): int {
+  return len(s)
+}
+
+fn str_len(x: int): string {
+  return "v" + str(x)
+}
+
+fn plain(x: int): int {
+  return x + 1
+}
+
+fn bad_bodies(r: Result<int,string>) {
+  val a1 = takes_s
+  val b1 = a1
+  val c1 = b1
+  val bad1 = map_ok(r, c1)
+  print(is_ok(bad1))
+  val a2 = plain
+  val b2 = a2
+  val bad2 = and_then(r, b2)
+  print(is_ok(bad2))
+  val a3 = str_len
+  val b3 = a3
+  val c3 = b3
+  val m3 = map_ok(r, c3)
+  val bad3 = value_or(m3, 99)
+  print(bad3)
+}
+
+fn main() {
+  print(7)
+}

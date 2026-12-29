@@ -1,0 +1,37 @@
+import { ok, err, is_ok, is_err, Error } from "../../lib/result.lum"
+
+fn wsum(r: Result<int,string>): int {
+  var sum = 0
+  while r.ok {
+    val v: int = r.value
+    sum = sum + v
+    if sum >= 10 { break }
+  }
+  return sum
+}
+
+fn werr(r: Result<int,string>): string {
+  var out = ""
+  while is_err(r) {
+    out = r.error
+    break
+  }
+  return out
+}
+
+fn both_ok(r: Result<int,string>, s: Result<int,string>): int {
+  if r.ok and s.ok {
+    val a: int = r.value
+    val b: int = s.value
+    if a > 0 { return a + b }
+  }
+  return 0
+}
+
+fn main() {
+  val r: Result<int,string> = ok(5)
+  val s: Result<int,string> = ok(7)
+  val un = 3
+  while un > 0 { break }
+  print(wsum(r) + both_ok(r, s) + len(werr(r)))
+}

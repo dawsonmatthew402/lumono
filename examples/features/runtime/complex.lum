@@ -1,0 +1,9 @@
+fn main() {
+  var xs = []
+  var i = 0
+  while i < 50 {
+    xs.push("v" + str(i))
+    i += 1
+  }
+  print(len(xs), xs[0], xs[49])
+}

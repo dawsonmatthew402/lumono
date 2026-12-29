@@ -1,0 +1,14 @@
+fn read_dyn(m: map<string, int>, k) {
+  val a = m[k]
+  print(a)
+}
+fn main() {
+  val m: map<string, int> = {"a": 2, "b": 3}
+  val xs: []int = [4, 5]
+  val s: string = "abc"
+  m["a"] = 9
+  val k = "b"
+  val dynk = k
+  read_dyn(m, dynk)
+  print(m["a"] + xs[1] + s[0])
+}

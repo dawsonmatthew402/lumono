@@ -1,0 +1,12 @@
+fn main() {
+  var xs = [1, 2, 3]
+  xs.push(4)
+  xs[1] = 20
+  var i = 0
+  while i < len(xs) {
+    print(xs[i])
+    i = i + 1
+  }
+  var ss = ["a", "b", "c"]
+  print(len(ss), ss[0], ss[2])
+}

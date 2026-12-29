@@ -1,0 +1,2 @@
+import { secret } from "./mathutil.lum"
+fn main() { print(1) }

@@ -1,0 +1,7 @@
+[package]
+name = "mathlib"
+version = "0.2.9"
+entry = "src/mathlib.lum"
+
+[build]
+target = "windows-x64"

@@ -1,0 +1,11 @@
+fn take(m: map<string,list<int>>) { print(m["a"][0]) }
+fn main() {
+  val m: map<string,list<int>> = {"a": [1, 2]}
+  val xs: list<list<int>> = [[1], [2]]
+  val ys: map<string,[]int> = {"b": [3]}
+  val zs: list<int>=[4]
+  take(m)
+  print(xs[1][0])
+  print(ys["b"][0])
+  print(zs[0])
+}

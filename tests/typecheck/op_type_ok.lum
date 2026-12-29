@@ -1,0 +1,31 @@
+class OpBox {
+  n: int
+  init(n: int) { self.n = n }
+  fn get(): int { return self.n }
+}
+fn dyn_calc(a, b) {
+  return a + b - a
+}
+fn ok_ops(a: int, b: int, s: string, t: string, bx: OpBox): int {
+  val b1: bool = true
+  val n1 = (a + b) * 2 - b / 3 % 2
+  val n2 = (a & b) | (b ^ a) << 1 >> 1
+  val n3 = -a + ~b + -b
+  val s1 = s + t
+  val s2 = s + 42
+  val s3 = 42 + s
+  val s4 = "pre" + s2
+  val l1 = !s
+  val l2 = !a
+  val l3 = b1 && !b1
+  var acc = 0
+  if a < b and s == t and s != t { acc = 1 }
+  if bx.n >= 0 and bx.get() > 0 { acc = acc + 1 }
+  val dyn1 = dyn_calc(s, 1)
+  val dyn2 = dyn_calc([1], [2])
+  return n1 + n2 + n3 + len(s1) + len(s4) + len(s3) + acc
+}
+fn main() {
+  val b = OpBox(4)
+  print(ok_ops(10, 3, "ab", "ab", b))
+}

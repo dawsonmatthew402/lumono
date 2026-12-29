@@ -1,0 +1,11 @@
+[package]
+name = "demo"
+version = "0.1.0"
+entry = "src/main.lum"
+
+[build]
+target = "windows-x64"
+output = "build/demo.exe"
+
+[dependencies]
+mathlib = { path = "libs/mathlib", version = ">=0.2.0,<0.3.0" }

@@ -1,0 +1,19 @@
+import { abs, clamp, pow, sign, gcd, lcm, is_prime, is_even, is_odd, is_zero, is_negative } from "../../lib/math.lum"
+fn main() {
+  print(abs(-7))
+  print(clamp(12, 0, 10))
+  print(pow(2, 5))
+  print(sign(-3))
+  print(gcd(18, 12))
+  print(lcm(4, 6))
+  print(is_prime(17))
+  print(is_prime(18))
+  print(is_even(18))
+  print(is_even(17))
+  print(is_odd(17))
+  print(is_odd(18))
+  print(is_zero(0))
+  print(is_zero(3))
+  print(is_negative(-2))
+  print(is_negative(2))
+}

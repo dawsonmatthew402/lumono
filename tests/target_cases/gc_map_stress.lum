@@ -1,0 +1,11 @@
+fn main() {
+  var keep = {"a": "hello", "b": "world"}
+  var i = 0
+  while i < 800 {
+    var tmp = {"x": i}
+    i = i + 1
+  }
+  print(len(keep), keep["a"], keep["b"])
+  print(gc())
+  print(len(keep), keep["a"])
+}

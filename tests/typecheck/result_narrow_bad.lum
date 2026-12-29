@@ -1,0 +1,36 @@
+import { ok } from "../../lib/result.lum"
+
+fn bad_ok_value(r: Result<int,string>): int {
+  if r.ok {
+    val bad_val: string = r.value
+    return bad_val
+  }
+  return 0
+}
+
+fn bad_ok_error(r: Result<int,string>): string {
+  if r.ok {
+    return r.error
+  }
+  return "fallback"
+}
+
+fn bad_else_error(r: Result<int,string>): int {
+  if r.ok {
+    return 1
+  } else {
+    val bad_err: int = r.error
+    return bad_err
+  }
+}
+
+fn bad_else_value(r: Result<int,string>): int {
+  if r.ok {
+    return 1
+  } else {
+    val bad_val_else: string = r.value
+    return 0
+  }
+}
+
+fn main() { print(1) }

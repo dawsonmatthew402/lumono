@@ -1,0 +1,4 @@
+class BadField {
+  value: Missing
+}
+fn main() { print(1) }

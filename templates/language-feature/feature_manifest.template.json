@@ -1,0 +1,34 @@
+{
+  "feature_id": "replace_with_feature_id",
+  "name": "Replace with human-readable feature name",
+  "status": "planned",
+  "level": "core",
+  "examples": {
+    "basic": "basic.lum",
+    "practical": "practical.lum",
+    "complex": "complex.lum",
+    "error": "error.fail.lum"
+  },
+  "expected": {
+    "basic": "basic.out",
+    "practical": "practical.out",
+    "complex": "complex.out",
+    "error": "error.err"
+  },
+  "compiler_modules": ["Lexer", "Parser"],
+  "docs": [
+    "LANGUAGE_SPEC.md",
+    "GRAMMAR.md",
+    "TYPE_SYSTEM.md",
+    "SEMANTICS.md",
+    "STANDARD_LIBRARY.md",
+    "AI_GUIDE.md"
+  ],
+  "cost": {
+    "learning": 0,
+    "implementation": 0,
+    "maintenance": 0,
+    "token": 0
+  },
+  "notes": "TODO: describe limits and verification scope"
+}

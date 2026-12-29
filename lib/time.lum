@@ -1,0 +1,198 @@
+import { split, parse_int } from "./strings.lum"
+import { ok, err } from "./result.lum"
+
+export fn is_leap(year) {
+  if year % 400 == 0 { return 1 }
+  if year % 100 == 0 { return 0 }
+  if year % 4 == 0 { return 1 }
+  return 0
+}
+
+export fn days_in_month(year, month) {
+  if month == 2 { return 28 + is_leap(year) }
+  if month == 4 or month == 6 or month == 9 or month == 11 { return 30 }
+  return 31
+}
+
+fn floor_div(a, b) {
+  var q = a / b
+  if a % b != 0 and a < 0 { q = q - 1 }
+  return q
+}
+
+export fn days_from_civil(year, month, day) {
+  var y = year
+  if month <= 2 { y = y - 1 }
+  val era = floor_div(y, 400)
+  val yoe = y - era * 400
+  var mp = month - 3
+  if month <= 2 { mp = month + 9 }
+  val doy = floor_div(153 * mp + 2, 5) + day - 1
+  val doe = yoe * 365 + floor_div(yoe, 4) - floor_div(yoe, 100) + doy
+  return era * 146097 + doe - 719468
+}
+
+export fn civil_from_days(z) {
+  val zz = z + 719468
+  val era = floor_div(zz, 146097)
+  val doe = zz - era * 146097
+  val yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365
+  var y = yoe + era * 400
+  val doy = doe - (365 * yoe + yoe / 4 - yoe / 100)
+  val mp = floor_div(5 * doy + 2, 153)
+  val d = doy - floor_div(153 * mp + 2, 5) + 1
+  var m = mp - 9
+  if mp < 10 { m = mp + 3 }
+  if m <= 2 { y = y + 1 }
+  return [y, m, d]
+}
+
+fn pad2(n) {
+  if n < 10 { return "0" + str(n) }
+  return str(n)
+}
+
+export fn format_duration(seconds) {
+  var sign = ""
+  var s = seconds
+  if s < 0 {
+    sign = "-"
+    s = -s
+  }
+  val h = s / 3600
+  val m = (s % 3600) / 60
+  val sec = s % 60
+  return sign + pad2(h) + ":" + pad2(m) + ":" + pad2(sec)
+}
+
+export fn days_in_year(year) {
+  if is_leap(year) { return 366 }
+  return 365
+}
+
+export fn day_of_week(year, month, day) {
+  val z = days_from_civil(year, month, day)
+  var d = (z + 4) % 7
+  if d < 0 { d = d + 7 }
+  return d
+}
+
+export fn format_date(year, month, day) {
+  return str(year) + "-" + pad2(month) + "-" + pad2(day)
+}
+
+export fn format_time(hour, minute, second) {
+  return pad2(hour) + ":" + pad2(minute) + ":" + pad2(second)
+}
+
+export fn format_datetime(year, month, day, hour, minute, second) {
+  return format_date(year, month, day) + " " + format_time(hour, minute, second)
+}
+
+export fn parse_date(s) {
+  val parts = split(s, "-")
+  if len(parts) != 3 { return err("time.invalid_date", s) }
+  val y = parse_int(parts[0])
+  val m = parse_int(parts[1])
+  val d = parse_int(parts[2])
+  if m < 1 or m > 12 { return err("time.invalid_date", s) }
+  if d < 1 or d > days_in_month(y, m) { return err("time.invalid_date", s) }
+  if format_date(y, m, d) != s { return err("time.invalid_date", s) }
+  return ok([y, m, d])
+}
+
+export fn parse_datetime(s) {
+  val parts = split(s, " ")
+  if len(parts) != 2 { return err("time.invalid_datetime", s) }
+  val date = parse_date(parts[0])
+  if not date.ok { return err("time.invalid_datetime", s) }
+  val tp = split(parts[1], ":")
+  if len(tp) != 3 { return err("time.invalid_datetime", s) }
+  val h = parse_int(tp[0])
+  val mi = parse_int(tp[1])
+  val sec = parse_int(tp[2])
+  if h < 0 or h > 23 { return err("time.invalid_datetime", s) }
+  if mi < 0 or mi > 59 { return err("time.invalid_datetime", s) }
+  if sec < 0 or sec > 59 { return err("time.invalid_datetime", s) }
+  val d = date.value
+  if format_datetime(d[0], d[1], d[2], h, mi, sec) != s { return err("time.invalid_datetime", s) }
+  return ok([d[0], d[1], d[2], h, mi, sec])
+}
+
+export fn parse_time(s) {
+  val parts = split(s, ":")
+  if len(parts) != 3 { return err("time.invalid_time", s) }
+  val h = parse_int(parts[0])
+  val m = parse_int(parts[1])
+  val sec = parse_int(parts[2])
+  if h < 0 or h > 23 { return err("time.invalid_time", s) }
+  if m < 0 or m > 59 { return err("time.invalid_time", s) }
+  if sec < 0 or sec > 59 { return err("time.invalid_time", s) }
+  if format_time(h, m, sec) != s { return err("time.invalid_time", s) }
+  return ok([h, m, sec])
+}
+
+export fn is_valid_date(year, month, day) {
+  if month < 1 or month > 12 { return false }
+  if day < 1 or day > days_in_month(year, month) { return false }
+  return true
+}
+
+export fn is_valid_time(hour, minute, second) {
+  if hour < 0 or hour > 23 { return false }
+  if minute < 0 or minute > 59 { return false }
+  if second < 0 or second > 59 { return false }
+  return true
+}
+
+export fn month_name(month) {
+  if month == 1 { return "January" }
+  if month == 2 { return "February" }
+  if month == 3 { return "March" }
+  if month == 4 { return "April" }
+  if month == 5 { return "May" }
+  if month == 6 { return "June" }
+  if month == 7 { return "July" }
+  if month == 8 { return "August" }
+  if month == 9 { return "September" }
+  if month == 10 { return "October" }
+  if month == 11 { return "November" }
+  if month == 12 { return "December" }
+  return ""
+}
+
+export fn weekday_name(day) {
+  if day == 0 { return "Sunday" }
+  if day == 1 { return "Monday" }
+  if day == 2 { return "Tuesday" }
+  if day == 3 { return "Wednesday" }
+  if day == 4 { return "Thursday" }
+  if day == 5 { return "Friday" }
+  if day == 6 { return "Saturday" }
+  return ""
+}
+
+export fn now_ms() {
+  // Monotonic milliseconds since system start (GetTickCount64 on windows-x64);
+  // good for measuring elapsed intervals, not a wall-clock timestamp.
+  // Raw __os_time_ms() is also available on windows-x86 (32-bit ms) and Linux
+  // phase-1 targets (re-verified compiling there). Importing this module wrapper
+  // requires windows-x64: lib/strings.lum line 26 s[i] fails with "<backend>:
+  // indexing requires a list or map (line 26)" (also lines 37, 84) on x86/x86_64/arm64.
+  return __os_time_ms()
+}
+
+export fn now_unix_ms() {
+  // Wall-clock Unix milliseconds (GetSystemTimeAsFileTime); module wrapper is
+  // windows-x64 only: lib/result.lum line 31 r.ok (inside is_ok(r), also lines 36/41)
+  // fails with "<backend>: unknown member base (line 31)" on x86/x86_64/arm64.
+  // Raw __os_time_unix_ms() is also available on windows-x86 (low 32 bits of Unix ms,
+  // wrapping every 2^32 ms) and Linux phase-1 targets.
+  return __os_time_unix_ms()
+}
+
+export fn unix_seconds() {
+  // Wall-clock Unix seconds; module wrapper is windows-x64 only (64-bit int
+  // division of unwrapped Unix ms).
+  return now_unix_ms() / 1000
+}

@@ -1,0 +1,15 @@
+fn bad_map(m: map<string, int>) {
+  val a = m[[]]
+  m[{}] = 1
+  val b = m[[1, "x"]]
+  print(a + b)
+}
+fn bad_list(xs: []int, s: string) {
+  val c = xs[{}]
+  xs[{"k": "v", 1: "w"}] = 3
+  val d = s[{"a": 1, 2: "x"}]
+  print(c + d)
+}
+fn main() {
+  print(7)
+}

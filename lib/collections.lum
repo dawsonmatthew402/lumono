@@ -1,0 +1,255 @@
+export fn sum(xs) {
+  var total = 0
+  for x in xs {
+    total = total + x
+  }
+  return total
+}
+
+export fn contains(xs, value) {
+  for x in xs {
+    if x == value { return 1 }
+  }
+  return 0
+}
+
+export fn index_of(xs, value) {
+  var i = 0
+  while i < len(xs) {
+    if xs[i] == value { return i }
+    i = i + 1
+  }
+  return -1
+}
+
+export fn reverse(xs) {
+  val out = []
+  var i = len(xs) - 1
+  while i >= 0 {
+    out.push(xs[i])
+    i = i - 1
+  }
+  return out
+}
+
+export fn range(start, stop) {
+  val out = []
+  var i = start
+  while i < stop {
+    out.push(i)
+    i = i + 1
+  }
+  return out
+}
+
+export fn min_value(xs) {
+  if len(xs) == 0 { return 0 }
+  var m = xs[0]
+  var i = 1
+  while i < len(xs) {
+    if xs[i] < m { m = xs[i] }
+    i = i + 1
+  }
+  return m
+}
+
+export fn max_value(xs) {
+  if len(xs) == 0 { return 0 }
+  var m = xs[0]
+  var i = 1
+  while i < len(xs) {
+    if xs[i] > m { m = xs[i] }
+    i = i + 1
+  }
+  return m
+}
+
+export fn sort(xs) {
+  val out = []
+  for x in xs { out.push(x) }
+  var i = 0
+  while i < len(out) {
+    var j = 0
+    while j < len(out) - 1 - i {
+      if out[j] > out[j + 1] {
+        val t = out[j]
+        out[j] = out[j + 1]
+        out[j + 1] = t
+      }
+      j = j + 1
+    }
+    i = i + 1
+  }
+  return out
+}
+
+export fn unique(xs) {
+  val seen = {}
+  val out = []
+  for x in xs {
+    val k = str(x)
+    if not seen.has(k) {
+      seen[k] = 1
+      out.push(x)
+    }
+  }
+  return out
+}
+
+export fn map(xs, f) {
+  val out = []
+  for x in xs {
+    out.push(f(x))
+  }
+  return out
+}
+
+export fn filter(xs, f) {
+  val out = []
+  for x in xs {
+    if f(x) { out.push(x) }
+  }
+  return out
+}
+
+export fn concat(a, b) {
+  val out = []
+  for x in a { out.push(x) }
+  for x in b { out.push(x) }
+  return out
+}
+
+export fn count(xs, value) {
+  var n = 0
+  for x in xs {
+    if x == value { n += 1 }
+  }
+  return n
+}
+
+export fn take(xs, n) {
+  val out = []
+  var i = 0
+  while i < len(xs) and i < n {
+    out.push(xs[i])
+    i += 1
+  }
+  return out
+}
+
+export fn drop(xs, n) {
+  val out = []
+  var i = 0
+  while i < len(xs) {
+    if i >= n { out.push(xs[i]) }
+    i += 1
+  }
+  return out
+}
+
+export fn slice(xs, start, end) {
+  var a = start
+  var b = end
+  if a < 0 { a = 0 }
+  if b > len(xs) { b = len(xs) }
+  if b < a { return [] }
+  var out = []
+  var i = a
+  while i < b {
+    out.push(xs[i])
+    i = i + 1
+  }
+  return out
+}
+
+export fn take_last(xs, n) {
+  if n <= 0 { return [] }
+  return slice(xs, len(xs) - n, len(xs))
+}
+
+export fn drop_last(xs, n) {
+  if n <= 0 { return slice(xs, 0, len(xs)) }
+  return slice(xs, 0, len(xs) - n)
+}
+
+export fn any(xs, f) {
+  for x in xs {
+    if f(x) { return true }
+  }
+  return false
+}
+
+export fn all(xs, f) {
+  for x in xs {
+    if not f(x) { return false }
+  }
+  return true
+}
+
+export fn reduce(xs, init, f) {
+  var acc = init
+  for x in xs {
+    acc = f(acc, x)
+  }
+  return acc
+}
+
+export fn find_index(xs, f) {
+  var i = 0
+  while i < len(xs) {
+    if f(xs[i]) { return i }
+    i += 1
+  }
+  return -1
+}
+
+export fn last_index_of(xs, value) {
+  var i = len(xs) - 1
+  while i >= 0 {
+    if xs[i] == value { return i }
+    i -= 1
+  }
+  return -1
+}
+
+export fn flatten(xs) {
+  val out = []
+  for x in xs {
+    for y in x {
+      out.push(y)
+    }
+  }
+  return out
+}
+
+export fn first_or(xs, fallback) {
+  if len(xs) == 0 { return fallback }
+  return xs[0]
+}
+
+export fn last_or(xs, fallback) {
+  if len(xs) == 0 { return fallback }
+  return xs[len(xs) - 1]
+}
+
+export fn zip(a, b) {
+  val out = []
+  var n = len(a)
+  if len(b) < n { n = len(b) }
+  var i = 0
+  while i < n {
+    out.push([a[i], b[i]])
+    i += 1
+  }
+  return out
+}
+
+export fn unzip(pairs) {
+  val left = []
+  val right = []
+  for p in pairs {
+    left.push(p[0])
+    right.push(p[1])
+  }
+  return [left, right]
+}

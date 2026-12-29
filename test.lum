@@ -1,0 +1,4 @@
+// hello.lum
+fn main(): void {
+  print("Hello, Lumono!")
+}

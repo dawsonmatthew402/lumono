@@ -1,0 +1,34 @@
+import { get_or, copy_map, without, merge, values, keys, has_value, map_values, filter_keys, filter_values, count_value, map_keys, invert } from "../../../lib/maps.lum"
+fn double_value(x) { return x * 2 }
+fn keep_key(k) { return k != "c" }
+fn keep_large(x) { return x > 2 }
+fn prefix_key(k) { return "k_" + k }
+fn main() {
+  val a = {"a": 1, "b": 2}
+  val m = merge(a, {"b": 5, "c": 3})
+  print(get_or(m, "b", 0))
+  print(get_or(m, "x", 9))
+  print(m["c"])
+  val vals = values(m)
+  print(len(vals))
+  print(has_value(m, 5))
+  print(has_value(m, 9))
+  val ks = keys(m)
+  print(len(ks))
+  print(ks[0])
+  print(ks[2])
+  val reduced = without(m, "b")
+  print(reduced.has("b"), reduced["a"], reduced["c"])
+  print(m.has("b"))
+  val mapped = map_values(m, double_value)
+  print(mapped["a"], mapped["b"], mapped["c"])
+  val filtered = filter_keys(m, keep_key)
+  print(filtered.has("a"), filtered.has("c"))
+  val large = filter_values(m, keep_large)
+  print(large.has("a"), large.has("b"))
+  print(count_value(m, 5), count_value(m, 9))
+  val renamed = map_keys(m, prefix_key)
+  print(renamed.has("k_a"), renamed["k_b"])
+  val inverted = invert(m)
+  print(inverted[1], inverted[5])
+}

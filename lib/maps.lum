@@ -1,0 +1,97 @@
+export fn get_or(m, k, fallback) {
+  if m.has(k) { return m.get(k) }
+  return fallback
+}
+
+export fn copy_map(m) {
+  val out = {}
+  for k in m {
+    out[k] = m[k]
+  }
+  return out
+}
+
+export fn without(m, key) {
+  val out = copy_map(m)
+  out.remove(key)
+  return out
+}
+
+export fn merge(a, b) {
+  val out = copy_map(a)
+  for k in b {
+    out[k] = b[k]
+  }
+  return out
+}
+
+export fn values(m) {
+  val out = []
+  for k in m {
+    out.push(m[k])
+  }
+  return out
+}
+
+export fn keys(m) {
+  val out = []
+  for k in m {
+    out.push(k)
+  }
+  return out
+}
+
+export fn has_value(m, value) {
+  for k in m {
+    if m[k] == value { return 1 }
+  }
+  return 0
+}
+
+export fn map_values(m, f) {
+  val out = {}
+  for k in m {
+    out[k] = f(m[k])
+  }
+  return out
+}
+
+export fn filter_keys(m, f) {
+  val out = {}
+  for k in m {
+    if f(k) { out[k] = m[k] }
+  }
+  return out
+}
+
+export fn filter_values(m, f) {
+  val out = {}
+  for k in m {
+    if f(m[k]) { out[k] = m[k] }
+  }
+  return out
+}
+
+export fn count_value(m, value) {
+  var n = 0
+  for k in m {
+    if m[k] == value { n += 1 }
+  }
+  return n
+}
+
+export fn map_keys(m, f) {
+  val out = {}
+  for k in m {
+    out[f(k)] = m[k]
+  }
+  return out
+}
+
+export fn invert(m) {
+  val out = {}
+  for k in m {
+    out[m[k]] = k
+  }
+  return out
+}

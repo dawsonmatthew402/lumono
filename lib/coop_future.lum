@@ -1,0 +1,97 @@
+import { ok, err } from "./result.lum"
+
+export class CoopFuture {
+  st
+  res
+  init() {
+    self.st = 0
+    self.res = 0
+  }
+
+  complete(r) {
+    self.res = r
+    if r.ok {
+      self.st = 1
+    } else {
+      self.st = 2
+    }
+    return
+  }
+
+  is_done() {
+    return self.st != 0
+  }
+
+  status() {
+    if self.st == 0 { return "pending" }
+    if self.st == 1 { return "ready" }
+    return "failed"
+  }
+
+  result() {
+    if self.st == 0 { return err("concurrency.not_ready", "future is still pending") }
+    return self.res
+  }
+}
+
+export class CoopPool {
+  capacity
+  queue
+  head
+  in_worker
+  init(capacity) {
+    self.capacity = capacity
+    self.queue = []
+    self.head = 0
+    self.in_worker = false
+  }
+
+  pending_count() {
+    return len(self.queue) - self.head
+  }
+
+  spawn(task_fn) {
+    val fut = CoopFuture()
+    if self.capacity <= 0 or self.pending_count() >= self.capacity {
+      fut.complete(err("concurrency.queue_full", "cooperative task queue is full"))
+      return fut
+    }
+    self.queue.push([task_fn, fut])
+    return fut
+  }
+
+  run_next() {
+    if self.pending_count() <= 0 { return false }
+    val item = self.queue[self.head]
+    self.head = self.head + 1
+    val task_fn = item[0]
+    val fut = item[1]
+    self.in_worker = true
+    val tr = task_fn()
+    self.in_worker = false
+    fut.complete(tr)
+    return true
+  }
+
+  run_all() {
+    var n = 0
+    var ran = self.run_next()
+    while ran {
+      n = n + 1
+      ran = self.run_next()
+    }
+    return n
+  }
+
+  await_task(fut) {
+    if fut.is_done() { return fut.result() }
+    if self.in_worker {
+      return err("concurrency.await_in_worker", "cannot block awaiting pending future inside cooperative task")
+    }
+    while not fut.is_done() and self.pending_count() > 0 {
+      val ran = self.run_next()
+      if not ran { break }
+    }
+    return fut.result()
+  }
+}

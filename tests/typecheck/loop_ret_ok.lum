@@ -1,0 +1,43 @@
+fn inf_ret(): int {
+  while true { return 42 }
+}
+
+fn inf_branch(x: int): int {
+  while true {
+    if x > 0 { return 10 } else { return 20 }
+  }
+}
+
+fn inf_cond(x: int): int {
+  while true {
+    if x > 5 { return x }
+    x = x + 1
+  }
+}
+
+fn inf_cont(x: int): int {
+  while true {
+    if x > 0 { return x + 1 }
+    continue
+  }
+}
+
+fn loop_then_ret(n: int): int {
+  var i = 0
+  while i < n { i = i + 1 }
+  return i
+}
+
+class InfBox {
+  base: int
+  init(b: int) { self.base = b }
+  fn inf_m(x: int): int {
+    while true { return self.base + x }
+  }
+}
+
+fn main() {
+  val b = InfBox(3)
+  print(inf_ret() + inf_branch(1) + inf_branch(-1))
+  print(inf_cond(2) + inf_cont(4) + loop_then_ret(4) + b.inf_m(5))
+}

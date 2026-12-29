@@ -1,0 +1,24 @@
+fn main() {
+  var m = {"one": 1, "two": 2}
+  print(len(m), m["one"], m["two"])
+  m["three"] = 3
+  print(len(m), m["three"], m["one"])
+  if m.has("two") { print(1) }
+  if not m.has("four") { print(2) }
+  print(m.get("two"))
+  print(m.remove("two"))
+  print(len(m), m.remove("two"))
+  var ks = []
+  for k in m { ks.push(k) }
+  print(len(ks), ks[0], ks[1])
+  val klist = m.keys()
+  print(len(klist), klist[0], klist[1])
+  var ms = {"a": "x", "b": "y"}
+  print(ms["a"], ms["b"])
+  ms["a"] = "z"
+  print(ms["a"])
+  var cnt = {}
+  cnt["x"] = 1
+  cnt["x"] = cnt["x"] + 1
+  print(len(cnt), cnt["x"])
+}

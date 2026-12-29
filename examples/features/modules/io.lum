@@ -1,0 +1,20 @@
+import { read_text, read_text_or, read_text_ok, read_lines_or, read_lines_ok } from "../../../lib/io.lum"
+fn main() {
+  val a = read_text("runtime.lum")
+  if a.ok {
+    print(1)
+  } else {
+    print(0)
+  }
+  val b = read_text("no_such_lumono_file.txt")
+  if b.ok {
+    print(0)
+  } else {
+    print(b.error.code)
+  }
+  print(read_text_or("no_such_lumono_file.txt", "fallback"))
+  print(read_text_ok("no_such_lumono_file.txt"))
+  print(read_lines_ok("no_such_lumono_file.txt"))
+  val fallback_lines = read_lines_or("no_such_lumono_file.txt", ["none"])
+  print(len(fallback_lines), fallback_lines[0])
+}

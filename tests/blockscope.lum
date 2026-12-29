@@ -1,0 +1,111 @@
+fn make_fns_while() {
+  val fs = []
+  var i = 0
+  while i < 3 {
+    val k = i * 10
+    fn g() { return k }
+    fs.push(g)
+    i = i + 1
+  }
+  return fs
+}
+fn make_fns_if() {
+  val fs = []
+  var i = 0
+  while i < 4 {
+    if i % 2 == 0 {
+      val a = i + 100
+      fn g() { return a }
+      fs.push(g)
+    } else {
+      val a = i + 200
+      fn g() { return a }
+      fs.push(g)
+    }
+    i = i + 1
+  }
+  return fs
+}
+fn outer_block_capture() {
+  var fs = []
+  var i = 0
+  while i < 2 {
+    var base = i + 1
+    if true {
+      fn g() { return base }
+      fs.push(g)
+    }
+    i = i + 1
+  }
+  return fs
+}
+fn main() {
+  val ws = make_fns_while()
+  print(ws[0](), ws[1](), ws[2]())
+  val ifs = make_fns_if()
+  print(ifs[0](), ifs[1](), ifs[2](), ifs[3]())
+  val ob = outer_block_capture()
+  print(ob[0](), ob[1]())
+  var s = 0
+  for i in 1..4 {
+    i = i + 100
+    s = s + i
+  }
+  print(s)
+  var n = 3
+  var c = 0
+  for j in 1..n + 1 {
+    n = 10
+    c = c + 1
+  }
+  print(c)
+  var x = 1
+  if true {
+    var x = 2
+    print(x)
+  }
+  print(x)
+  var fs2 = []
+  var j = 0
+  while j < 3 {
+    var k = j
+    fn inc() { k = k + 1; return k }
+    fs2.push(inc)
+    j = j + 1
+  }
+  print(fs2[0](), fs2[0](), fs2[1](), fs2[2]())
+  val fs3 = []
+  val xs = [5, 6]
+  for v in xs {
+    var w = v * 2
+    fn h() { return w }
+    fs3.push(h)
+  }
+  print(fs3[0](), fs3[1]())
+  var y = 5
+  if true {
+    var y = 9
+    fn q() { return y }
+    print(q())
+  }
+  print(y)
+  var s2 = 0
+  for i in 1..6 {
+    var t = i
+    if i % 2 == 0 { continue }
+    s2 = s2 + t
+  }
+  print(s2)
+  val fs4 = []
+  for i in 1..4 {
+    var a = i
+    for j in 1..4 {
+      var b = j
+      if i == j {
+        fn p() { return a * 10 + b }
+        fs4.push(p)
+      }
+    }
+  }
+  print(fs4[0](), fs4[1](), fs4[2]())
+}

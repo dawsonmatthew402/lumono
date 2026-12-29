@@ -1,0 +1,38 @@
+import { write_text, append_text, copy_text, read_text, read_lines, write_lines } from "../../lib/io.lum"
+fn main() {
+  val w = write_text("tests/_build/io_write_test.txt", "hello")
+  if w.ok {
+    print(1)
+  } else {
+    print(w.error.code)
+  }
+  val ap = append_text("tests/_build/io_write_test.txt", "!")
+  if ap.ok {
+    print(1)
+  } else {
+    print(ap.error.code)
+  }
+  val r = read_text("tests/_build/io_write_test.txt")
+  if r.ok {
+    print(len(r.value))
+  } else {
+    print(r.error.code)
+  }
+  val cp = copy_text("tests/_build/io_write_test.txt", "tests/_build/io_copy_test.txt")
+  if cp.ok { print(1) } else { print(cp.error.code) }
+  val cr = read_text("tests/_build/io_copy_test.txt")
+  if cr.ok { print(cr.value) } else { print(cr.error.code) }
+  val ls = read_lines("tests/_build/io_write_test.txt")
+  if ls.ok {
+    print(len(ls.value))
+    print(ls.value[0])
+  }
+  val wl = write_lines("tests/_build/io_lines_test.txt", ["a", "b"])
+  if wl.ok { print(1) }
+  val rl = read_lines("tests/_build/io_lines_test.txt")
+  if rl.ok {
+    print(len(rl.value))
+    print(rl.value[0])
+    print(rl.value[1])
+  }
+}

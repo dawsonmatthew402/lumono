@@ -1,0 +1,24 @@
+class Box {
+  v: int
+  init(v: int) { self.v = v }
+  fn get(): int { return self.v }
+  fn set(v: int): void { self.v = v }
+  label(): string { return "box" }
+}
+
+fn add(a: int, b: int): int { return a + b }
+
+fn choose(x: int): string {
+  if x > 0 { return "pos" }
+  return "neg"
+}
+
+fn dyn() {
+  print(1)
+}
+
+fn main() {
+  val b = Box(3)
+  b.set(8)
+  print(add(b.get(), 2) + len(b.label()) + len(choose(1)))
+}

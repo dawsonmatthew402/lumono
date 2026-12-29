@@ -1,0 +1,14 @@
+class Base {
+  fn get(): int { return 1 }
+  fn set(x: int): int { return x }
+}
+
+class Child: Base {
+  fn get(): string { return "x" }
+  fn set(x: string): int { return 2 }
+}
+
+fn main() {
+  val c: Child = Child()
+  print(c.get(), c.set(1))
+}

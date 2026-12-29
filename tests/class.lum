@@ -1,0 +1,35 @@
+class Animal {
+  name: string
+  age: int
+  init(name: string) {
+    self.name = name
+    self.age = 1
+  }
+  fn speak() { return self.name + " makes a sound" }
+  fn grow() {
+    self.age = self.age + 1
+    return self.age
+  }
+}
+class Dog: Animal {
+  fn init(name: string) { super.init(name) }
+  fn speak() { return self.name + " says woof" }
+}
+fn main() {
+  val a = Animal("Generic")
+  val d = Dog("Rex")
+  print(a.speak(), a.grow(), a.age)
+  print(d.speak(), d.name, d.grow())
+  val m = d.speak
+  print(m())
+  d.name = "Max"
+  print(d.speak())
+  var i = 0
+  var names = []
+  while i < 5 {
+    val an = Animal("n" + str(i))
+    names.push(an.name)
+    i = i + 1
+  }
+  print(len(names), names[4])
+}

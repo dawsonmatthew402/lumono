@@ -1,0 +1,12 @@
+class Box {
+  value: int
+  init(value: int) { self.value = value }
+}
+
+fn main() {
+  val b = Box(1)
+  if false {
+    b.missing()
+  }
+  print(b.value)
+}

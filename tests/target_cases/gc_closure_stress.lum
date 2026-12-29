@@ -1,0 +1,23 @@
+fn make_counter() {
+  var n = 0
+  fn inc() {
+    n = n + 1
+    return n
+  }
+  return inc
+}
+fn make_adder(x) {
+  fn add(y) { return x + y }
+  return add
+}
+fn main() {
+  val c = make_counter()
+  var i = 0
+  while i < 800 {
+    var t = make_adder(i)
+    i = i + 1
+  }
+  print(c(), c(), c())
+  print(gc())
+  print(c())
+}

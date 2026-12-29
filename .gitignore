@@ -1,0 +1,62 @@
+# Python caches
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+
+# Lumono test and build artifacts
+dist/
+tests/_build/
+tests/_build_examples/
+tests/_build_templates/
+tests/_check_build/
+.lumono-cache/
+.lumono-build/
+.screenshots/
+local-test/
+
+# Compiled binaries and build outputs
+*.exe
+*.dll
+*.so
+*.dylib
+*.obj
+*.o
+*.out
+*.apk
+*.aab
+*.idsig
+*.dex
+
+# Whitelist self-hosted Windows bootstrap seed and native interpreter
+!/lumoc.exe
+!/lumono_self.exe
+
+# Android / Gradle build outputs and machine-local config
+android/.gradle/
+android/.kotlin/
+android/app/build/
+android/app/src/main/jniLibs/
+android/local.properties
+android-tester/.gradle/
+android-tester/.kotlin/
+android-tester/app/build/
+android-tester/app/src/main/jniLibs/
+android-tester/local.properties
+
+# Local signing material
+*.cer
+*.pfx
+*.p12
+*.jks
+*.keystore
+
+# Editor and OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.tmp
+*.bak
+*.log

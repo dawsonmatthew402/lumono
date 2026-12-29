@@ -1,0 +1,6 @@
+fn main() {
+  val exists: bool = file_exists("runtime.lum")
+  val bad: string = file_exists("runtime.lum")
+  val w: int = write_text_raw("x", "y")
+  val wb: string = write_text_raw("x", "y")
+}

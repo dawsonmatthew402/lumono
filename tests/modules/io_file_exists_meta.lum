@@ -1,0 +1,30 @@
+fn main() {
+  val base = "tests/_build/fe_meta"
+  print(file_exists(base + "_normal.txt"))
+  print(file_exists(base + "_empty.txt"))
+  print(file_exists(base + "_missing.txt"))
+  print(file_exists(base + "_big.bin"))
+  print(file_exists(base + "_dir"))
+  print(file_exists(base + "_ro.txt"))
+  print(file_exists(""))
+  val before = read_file(base + "_big.bin")
+  val t0 = __os_time_ms()
+  var n = 0
+  var i = 0
+  while i < 100 {
+    if file_exists(base + "_big.bin") == 1 { n = n + 1 }
+    i = i + 1
+  }
+  val t1 = __os_time_ms()
+  var m = 0
+  var j = 0
+  while j < 100 {
+    val s = read_file(base + "_big.bin")
+    m = m + len(s)
+    j = j + 1
+  }
+  val t2 = __os_time_ms()
+  val after = read_file(base + "_big.bin")
+  print(n, len(before) == len(after), m)
+  print("fe_ms=" + str(t1 - t0) + " rf_ms=" + str(t2 - t1))
+}

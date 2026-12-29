@@ -1,0 +1,33 @@
+fn make_counter() {
+  var n = 0
+  fn inc() {
+    n = n + 1
+    return n
+  }
+  return inc
+}
+fn make_adder(x) {
+  fn add(y) { return x + y }
+  return add
+}
+fn apply(f, x) { return f(x) }
+fn main() {
+  val c = make_counter()
+  print(c(), c(), c())
+  val a5 = make_adder(5)
+  val a7 = make_adder(7)
+  print(a5(10), a7(10), apply(a5, 100))
+  val fs = []
+  for i in 1..4 {
+    fn g() { return i }
+    fs.push(g)
+  }
+  print(fs[0](), fs[1](), fs[2]())
+  fn fact(n) {
+    if n < 2 { return 1 }
+    return n * fact(n - 1)
+  }
+  print(fact(5))
+  val f = a5
+  print(f(1))
+}

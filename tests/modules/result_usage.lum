@@ -1,0 +1,41 @@
+import { ok, err, is_ok, is_err, value_or, error_code, map_ok, and_then, map_err, or_else } from "../../lib/result.lum"
+fn inc(x) { return x + 1 }
+fn next_ok(x) { return ok(x + 1) }
+fn wrap_code(code) { return "wrap:" + code }
+fn recover(e) { return ok(7) }
+fn main() {
+  val a = ok(42)
+  if a.ok {
+    print(a.value)
+  } else {
+    print(-1)
+  }
+  val b = err("io.not_found", "missing")
+  if not b.ok {
+    print(b.error.code)
+    print(b.error.message)
+  }
+  print(is_ok(a))
+  print(is_ok(b))
+  print(is_err(b))
+  print(value_or(a, 0))
+  print(value_or(b, 7))
+  print(error_code(b, "none"))
+  print(error_code(a, "none"))
+  val mapped = map_ok(a, inc)
+  print(mapped.ok, mapped.value)
+  val mapped_bad = map_ok(b, inc)
+  print(mapped_bad.ok, mapped_bad.error.code)
+  val chained = and_then(a, next_ok)
+  print(chained.ok, chained.value)
+  val chained_bad = and_then(b, next_ok)
+  print(chained_bad.ok, chained_bad.error.code)
+  val remapped = map_err(b, wrap_code)
+  print(remapped.ok, remapped.error.code, remapped.error.message)
+  val remapped_ok = map_err(a, wrap_code)
+  print(remapped_ok.ok, remapped_ok.value)
+  val recovered = or_else(b, recover)
+  print(recovered.ok, recovered.value)
+  val unchanged = or_else(a, recover)
+  print(unchanged.ok, unchanged.value)
+}

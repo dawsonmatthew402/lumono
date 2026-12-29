@@ -1,0 +1,4 @@
+fn main() {
+  val name = "Lumono"
+  print(name)
+}

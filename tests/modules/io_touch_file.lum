@@ -1,0 +1,15 @@
+import { write_text, read_text, touch_file, touch_file_ok } from "../../lib/io.lum"
+
+fn main() {
+  val p = "tests/_build/io_touch_file.txt"
+  val bad = "tests/_build/no_such_dir_io_touch9/out.txt"
+  val r1 = touch_file(p)
+  print(r1.ok, r1.error, read_text(p).value == "")
+  write_text(p, "keep me")
+  val r2 = touch_file(p)
+  print(r2.ok, read_text(p).value == "keep me")
+  val r3 = touch_file(bad)
+  print(r3.ok, r3.error.code, r3.error.message == bad)
+  print(touch_file_ok(p), touch_file_ok(bad))
+  print(touch_file_ok(""))
+}

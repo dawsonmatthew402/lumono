@@ -1,0 +1,3 @@
+fn hello() { return "hello" }
+fn hi() { return "hi" }
+fn main() { print(hi(), 123, hello()) }

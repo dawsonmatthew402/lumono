@@ -1,0 +1,18 @@
+class Greeter {
+  name: string
+  init(name: string) { self.name = name }
+  fn greet() { return self.name + "!" }
+}
+class Loud: Greeter {
+  fn greet() { return super.greet() + "?" }
+}
+fn main() {
+  val g = Greeter("hi")
+  print(g.name, g.greet())
+  val l = Loud("yo")
+  print(l.name, l.greet())
+  val m = g.greet
+  print(m())
+  g.name = "changed"
+  print(g.greet())
+}

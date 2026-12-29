@@ -1,0 +1,20 @@
+import { write_text, read_text, replace_text, replace_text_ok, prepend_text, prepend_text_ok } from "../../lib/io.lum"
+
+fn main() {
+  val base = "tests/_build/io_rep_a.txt"
+  val rmiss = replace_text(base, "a", "X")
+  print(rmiss.ok, rmiss.error.code)
+  print(replace_text_ok(base, "a", "X"))
+  write_text(base, "alpha beta alpha")
+  val rr = replace_text(base, "alpha", "gamma")
+  print(rr.ok, read_text(base).value)
+  val rnoop = replace_text(base, "", "Z")
+  print(rnoop.ok, read_text(base).value)
+  val pnew = prepend_text("tests/_build/io_rep_new.txt", "start:")
+  print(pnew.ok, read_text("tests/_build/io_rep_new.txt").value)
+  val pold = prepend_text(base, "HEAD|")
+  print(pold.ok, read_text(base).value)
+  print(replace_text_ok(base, "gamma", "alpha"), prepend_text_ok(base, "PRE|"))
+  val wmiss = prepend_text("tests/_build/no_such_dir_io_9f2/inner.txt", "x")
+  print(wmiss.ok, wmiss.error.code)
+}

@@ -1,0 +1,40 @@
+fn sign_name(x: int): string {
+  if x > 0 { return "p" } elif x < 0 { return "n" } else { return "z" }
+}
+
+fn nested_ok(x: int, y: int): int {
+  if x > 0 {
+    if y > 0 { return 1 } else { return 2 }
+  } else {
+    return 3
+  }
+}
+
+fn early_ret(x: int): int {
+  if x == 0 { return 9 }
+  val a = x * 2
+  return a + 1
+}
+
+fn loop_then_ret(n: int): int {
+  var i = 0
+  while i < n { i = i + 1 }
+  return i
+}
+
+fn void_partial(x: int): void {
+  if x > 0 { return }
+}
+
+fn dyn_partial(x) {
+  if x > 0 { return 1 }
+}
+
+fn main() {
+  print(sign_name(5) + sign_name(-2) + sign_name(0))
+  print(nested_ok(1, 1) + nested_ok(1, 0) + nested_ok(0, 1))
+  print(early_ret(0) + early_ret(4) + loop_then_ret(3))
+  void_partial(1)
+  val d = dyn_partial(1)
+  print(0)
+}

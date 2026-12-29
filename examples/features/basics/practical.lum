@@ -1,0 +1,12 @@
+fn classify(n) {
+  if n < 0 { return "negative" }
+  elif n == 0 { return "zero" }
+  else { return "positive" }
+}
+fn main() {
+  var sum = 0
+  for i in 1..5 { sum += i }
+  var n = 3
+  while n > 0 { n -= 1 }
+  print(classify(-2), classify(0), classify(5), sum, n)
+}

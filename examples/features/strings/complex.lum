@@ -1,0 +1,19 @@
+fn repeat(s, n) {
+  var out = ""
+  var i = 0
+  while i < n {
+    out += s
+    i += 1
+  }
+  return out
+}
+fn main() {
+  var row = ""
+  for i in 1..4 {
+    if i > 1 { row += "," }
+    row += str(i)
+  }
+  val text = repeat("ab", 3)
+  print(text, row, len(row), str(7))
+  print("len=${len(row)}, n=${7}")
+}

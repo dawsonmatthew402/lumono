@@ -1,0 +1,1380 @@
+// lumono_self.lum - self-hosting Lumono interpreter, written in Lumono itself.
+// Usage: python lumono_interp.py lumono_self.lum <program.lum>
+// The Python subset interpreter is only a bootstrap host (print/len/str/argv/read_file).
+
+fn nul() {
+  val x = 0
+}
+val NUL = nul()
+
+fn fail(msg) {
+  print(msg)
+  __exit(1)
+  return NUL
+}
+
+var g_toks = []
+var g_pos = 0
+var g_env = NUL
+var g_noargs = []
+
+// ---------------- helpers ----------------
+
+fn is_letter(c) {
+  if c >= "a" and c <= "z" { return true }
+  if c >= "A" and c <= "Z" { return true }
+  if c == "_" { return true }
+  return false
+}
+
+fn is_digit(c) {
+  return c >= "0" and c <= "9"
+}
+
+fn is_alnum(c) {
+  return is_letter(c) or is_digit(c)
+}
+
+fn kw_in(w) {
+  val kws = ["fn","val","var","const","if","elif","else","for","in","while","return","true","false","break","continue","and","or","not","class","extends","void","int","float","string","bool","any"]
+  var i = 0
+  while i < len(kws) {
+    if kws[i] == w { return true }
+    i = i + 1
+  }
+  return false
+}
+
+fn two_op(p) {
+  val ops = ["==","!=","<=",">=","&&","||","..","+=","-=","*=","/=","%=","&=","|=","^=","<<",">>"]
+  var i = 0
+  while i < len(ops) {
+    if ops[i] == p { return true }
+    i = i + 1
+  }
+  return false
+}
+
+fn one_op(c) {
+  val ops = "+-*/%=(){}[],:.;<>!&|^~"
+  var i = 0
+  while i < len(ops) {
+    if ops[i] == c { return true }
+    i = i + 1
+  }
+  return false
+}
+
+fn substr(s, a, b) {
+  var r = ""
+  var i = a
+  while i < b {
+    r = r + s[i]
+    i = i + 1
+  }
+  return r
+}
+
+fn digit_val(c) {
+  val digits = "0123456789"
+  var i = 0
+  while i < 10 {
+    if digits[i] == c { return i }
+    i = i + 1
+  }
+  return 0
+}
+
+fn parse_int(s) {
+  var v = 0
+  var i = 0
+  while i < len(s) {
+    v = v * 10 + digit_val(s[i])
+    i = i + 1
+  }
+  return v
+}
+
+fn parse_float(s) {
+  var dot = -1
+  var i = 0
+  while i < len(s) {
+    if s[i] == "." { dot = i }
+    i = i + 1
+  }
+  if dot < 0 { return parse_int(s) }
+  val ip = parse_int(substr(s, 0, dot))
+  val fs = substr(s, dot + 1, len(s))
+  var fv = 0
+  var div = 1
+  var j = 0
+  while j < len(fs) {
+    fv = fv * 10 + digit_val(fs[j])
+    div = div * 10
+    j = j + 1
+  }
+  return ip + fdiv(fv, div)
+}
+
+// ---------------- lexer ----------------
+
+fn lex(src) {
+  val toks = []
+  var i = 0
+  var line = 1
+  val n = len(src)
+  while i < n {
+    val c = src[i]
+    if c == "\n" {
+      line = line + 1
+      i = i + 1
+    } else if c == " " or c == "\t" or c <= " " {
+      i = i + 1
+    } else if c == "/" and i + 1 < n and src[i + 1] == "/" {
+      while i < n and src[i] != "\n" {
+        i = i + 1
+      }
+    } else if is_letter(c) {
+      var j = i
+      while j < n and is_alnum(src[j]) {
+        j = j + 1
+      }
+      val w = substr(src, i, j)
+      if kw_in(w) {
+        toks.push(["KW", w])
+      } else {
+        toks.push(["ID", w])
+      }
+      i = j
+    } else if is_digit(c) {
+      var j = i
+      var dot = false
+      while j < n and (is_digit(src[j]) or (src[j] == "." and j + 1 < n and is_digit(src[j + 1]) and not dot)) {
+        if src[j] == "." { dot = true }
+        j = j + 1
+      }
+      val num = substr(src, i, j)
+      if dot { toks.push(["FLOAT", num]) } else { toks.push(["INT", num]) }
+      i = j
+    } else if c == "\"" {
+      var j = i + 1
+      var buf = ""
+      while j < n and src[j] != "\"" {
+        if src[j] == "\\" and j + 1 < n {
+          val e = src[j + 1]
+          if e == "n" { buf = buf + "\n" }
+          else if e == "t" { buf = buf + "\t" }
+          else if e == "\\" { buf = buf + "\\" }
+          else if e == "\"" { buf = buf + "\"" }
+          else { buf = buf + e }
+          j = j + 2
+        } else if src[j] == "$" and j + 1 < n and src[j + 1] == "{" {
+          toks.push(["STR", buf])
+          toks.push(["OP", "+"])
+          j = j + 2
+          var inner = ""
+          var depth = 1
+          while j < n {
+            if src[j] == "{" {
+              depth = depth + 1
+            } else if src[j] == "}" {
+              depth = depth - 1
+              if depth == 0 {
+                j = j + 1
+                break
+              }
+            }
+            inner = inner + src[j]
+            j = j + 1
+          }
+          toks.push(["OP", "("])
+          val itoks = lex(inner)
+          var k2 = 0
+          while k2 < len(itoks) {
+            if itoks[k2][0] != "EOF" {
+              toks.push(itoks[k2])
+            }
+            k2 = k2 + 1
+          }
+          toks.push(["OP", ")"])
+          toks.push(["OP", "+"])
+          buf = ""
+        } else {
+          buf = buf + src[j]
+          j = j + 1
+        }
+      }
+      if j >= n {
+        fail("lex error: unterminated string at line " + str(line))
+        break
+      }
+      toks.push(["STR", buf])
+      i = j + 1
+    } else if c == "'" {
+      var j = i + 1
+      var ch = ""
+      if j < n and src[j] == "\\" and j + 1 < n {
+        val e = src[j + 1]
+        if e == "n" { ch = "\n" }
+        else if e == "t" { ch = "\t" }
+        else if e == "\\" { ch = "\\" }
+        else { ch = e }
+        j = j + 2
+      } else if j < n {
+        ch = src[j]
+        j = j + 1
+      }
+      toks.push(["STR", ch])
+      i = j
+    } else if i + 1 < n and two_op(substr(src, i, i + 2)) {
+      toks.push(["OP", substr(src, i, i + 2)])
+      i = i + 2
+    } else if one_op(c) {
+      toks.push(["OP", c])
+      i = i + 1
+    } else {
+      fail("lex error: unexpected char '" + c + "' at line " + str(line))
+      i = i + 1
+    }
+  }
+  toks.push(["EOF", ""])
+  return toks
+}
+
+// ---------------- parser ----------------
+
+fn peek() {
+  return g_toks[g_pos]
+}
+
+fn at(v) {
+  val t = peek()
+  return (t[0] == "OP" or t[0] == "KW") and t[1] == v
+}
+
+fn take() {
+  val t = g_toks[g_pos]
+  g_pos = g_pos + 1
+  return t
+}
+
+fn expect(v) {
+  if not at(v) {
+    fail("parse error: expected " + v + " got " + peek()[1])
+  }
+  return take()
+}
+
+fn expect_ident() {
+  val t = peek()
+  if t[0] == "ID" or t[0] == "KW" {
+    take()
+    return t[1]
+  }
+  fail("parse error: expected identifier, got " + t[1])
+  take()
+  return t[1]
+}
+
+fn opt_semi() {
+  if at(";") { take() }
+  return NUL
+}
+
+fn skip_type() {
+  if at(":") {
+    take()
+    if at("[") {
+      take()
+      expect("]")
+    }
+    val t = peek()
+    if t[0] == "KW" or t[0] == "ID" {
+      take()
+    }
+    if at("<") {
+      var depth = 0
+      while true {
+        if at(">=") {
+          depth = depth - 1
+          g_toks[g_pos] = ["OP", "="]
+          if depth <= 0 { break }
+        } else {
+          if at("<") { depth = depth + 1 }
+          else if at(">>") { depth = depth - 2 }
+          else if at(">") { depth = depth - 1 }
+          take()
+          if depth <= 0 { break }
+          if peek()[0] == "EOF" { break }
+        }
+      }
+    }
+  }
+  return NUL
+}
+
+fn parse_program() {
+  val body = []
+  while peek()[0] != "EOF" {
+    body.push(parse_stmt())
+  }
+  return ["block", body]
+}
+
+fn parse_block() {
+  expect("{")
+  val body = []
+  while not at("}") {
+    if peek()[0] == "EOF" {
+      fail("parse error: unclosed block")
+      break
+    }
+    body.push(parse_stmt())
+  }
+  expect("}")
+  return body
+}
+
+fn parse_class() {
+  val cname = expect_ident()
+  var parent = NUL
+  if at(":") {
+    take()
+    parent = expect_ident()
+  }
+  expect("{")
+  val fields = []
+  val methods = []
+  while not at("}") {
+    if peek()[0] == "EOF" { break }
+    if at("fn") {
+      take()
+      val mname = expect_ident()
+      expect("(")
+      val params = []
+      while not at(")") {
+        params.push(expect_ident())
+        skip_type()
+        if at(",") { take() }
+      }
+      expect(")")
+      skip_type()
+      val body = parse_block()
+      methods.push(["method", mname, params, body])
+    } else if peek()[0] == "ID" and g_toks[g_pos + 1][1] == "(" {
+      val mname = expect_ident()
+      expect("(")
+      val params = []
+      while not at(")") {
+        params.push(expect_ident())
+        skip_type()
+        if at(",") { take() }
+      }
+      expect(")")
+      skip_type()
+      val body = parse_block()
+      methods.push(["method", mname, params, body])
+    } else {
+      if at("var") or at("val") { take() }
+      val fname = expect_ident()
+      skip_type()
+      opt_semi()
+      fields.push(fname)
+    }
+  }
+  expect("}")
+  return ["class", cname, parent, fields, methods]
+}
+
+fn parse_stmt() {
+  val t = peek()
+  if t[0] == "KW" and (t[1] == "val" or t[1] == "var" or t[1] == "const") {
+    val kw = t[1]
+    take()
+    val name = expect_ident()
+    skip_type()
+    var init = ["lit", NUL]
+    if at("=") {
+      take()
+      init = parse_expr()
+    }
+    opt_semi()
+    return ["val", name, init, kw == "var"]
+  }
+  if t[0] == "KW" and t[1] == "fn" {
+    take()
+    val name = expect_ident()
+    expect("(")
+    val params = []
+    while not at(")") {
+      params.push(expect_ident())
+      skip_type()
+      if at(",") { take() }
+    }
+    expect(")")
+    skip_type()
+    val body = parse_block()
+    return ["fn", name, params, body]
+  }
+  if t[0] == "KW" and t[1] == "class" {
+    take()
+    return parse_class()
+  }
+  if t[0] == "KW" and t[1] == "if" { return parse_if() }
+  if t[0] == "KW" and t[1] == "while" {
+    take()
+    val cond = parse_expr()
+    val body = parse_block()
+    return ["while", cond, body]
+  }
+  if t[0] == "KW" and t[1] == "for" {
+    take()
+    val name = expect_ident()
+    expect("in")
+    val first = parse_expr()
+    if at("..") {
+      take()
+      val end = parse_expr()
+      val body = parse_block()
+      return ["for", name, first, end, body]
+    }
+    val body = parse_block()
+    return ["for_in", name, first, body]
+  }
+  if t[0] == "KW" and t[1] == "return" {
+    take()
+    var valexpr = NUL
+    if not (at("}") or peek()[0] == "EOF") {
+      valexpr = parse_expr()
+    }
+    opt_semi()
+    return ["return", valexpr]
+  }
+  if t[0] == "KW" and t[1] == "break" { take(); opt_semi(); return ["break"] }
+  if t[0] == "KW" and t[1] == "continue" { take(); opt_semi(); return ["continue"] }
+  val e = parse_expr()
+  opt_semi()
+  return ["expr", e]
+}
+
+fn parse_if() {
+  take()
+  val cond = parse_expr()
+  val thenb = parse_block()
+  var other = NUL
+  if at("elif") {
+    other = [parse_if()]
+  } else if at("else") {
+    take()
+    if at("if") {
+      other = [parse_if()]
+    } else {
+      other = parse_block()
+    }
+  }
+  return ["if", cond, thenb, other]
+}
+
+fn parse_expr() { return parse_assignment() }
+
+fn parse_assignment() {
+  val left = parse_or()
+  if at("=") {
+    take()
+    val right = parse_assignment()
+    return ["assign", left, right]
+  }
+  if at("+=") or at("-=") or at("*=") or at("/=") or at("%=") or at("&=") or at("|=") or at("^=") {
+    val op = take()[1]
+    val bop = substr(op, 0, 1)
+    val right = parse_assignment()
+    return ["assign", left, ["bin", bop, left, right]]
+  }
+  return left
+}
+
+fn parse_or() {
+  var left = parse_and()
+  while at("||") or at("or") {
+    take()
+    left = ["bin", "||", left, parse_and()]
+  }
+  return left
+}
+
+fn parse_and() {
+  var left = parse_eq()
+  while at("&&") or at("and") {
+    take()
+    left = ["bin", "&&", left, parse_eq()]
+  }
+  return left
+}
+
+fn parse_eq() {
+  var left = parse_cmp()
+  while at("==") or at("!=") {
+    val op = take()[1]
+    left = ["bin", op, left, parse_cmp()]
+  }
+  return left
+}
+
+fn parse_cmp() {
+  var left = parse_bitor()
+  while at("<") or at("<=") or at(">") or at(">=") {
+    val op = take()[1]
+    left = ["bin", op, left, parse_bitor()]
+  }
+  return left
+}
+
+fn parse_bitor() {
+  var left = parse_bitxor()
+  while at("|") {
+    take()
+    left = ["bin", "|", left, parse_bitxor()]
+  }
+  return left
+}
+
+fn parse_bitxor() {
+  var left = parse_bitand()
+  while at("^") {
+    take()
+    left = ["bin", "^", left, parse_bitand()]
+  }
+  return left
+}
+
+fn parse_bitand() {
+  var left = parse_shift()
+  while at("&") {
+    take()
+    left = ["bin", "&", left, parse_shift()]
+  }
+  return left
+}
+
+fn parse_shift() {
+  var left = parse_term()
+  while at("<<") or at(">>") {
+    val op = take()[1]
+    left = ["bin", op, left, parse_term()]
+  }
+  return left
+}
+
+fn parse_term() {
+  var left = parse_factor()
+  while at("+") or at("-") {
+    val op = take()[1]
+    left = ["bin", op, left, parse_factor()]
+  }
+  return left
+}
+
+fn parse_factor() {
+  var left = parse_unary()
+  while at("*") or at("/") or at("%") {
+    val op = take()[1]
+    left = ["bin", op, left, parse_unary()]
+  }
+  return left
+}
+
+fn parse_unary() {
+  if at("!") or at("not") or at("-") or at("~") {
+    var op = take()[1]
+    if op == "not" { op = "!" }
+    return ["un", op, parse_unary()]
+  }
+  return parse_postfix()
+}
+
+fn parse_postfix() {
+  var e = parse_primary()
+  while true {
+    if at("(") {
+      take()
+      val args = parse_args()
+      e = ["call", e, args]
+    } else if at("[") {
+      take()
+      val idx = parse_expr()
+      expect("]")
+      e = ["index", e, idx]
+    } else if at(".") {
+      take()
+      val name = expect_ident()
+      if at("(") {
+        take()
+        val args = parse_args()
+        e = ["mcall", e, name, args]
+      } else {
+        e = ["member", e, name]
+      }
+    } else {
+      break
+    }
+  }
+  return e
+}
+
+fn parse_args() {
+  val args = []
+  while not at(")") {
+    args.push(parse_expr())
+    if at(",") { take() }
+  }
+  expect(")")
+  return args
+}
+
+fn parse_primary() {
+  val t = peek()
+  if t[0] == "INT" { take(); return ["lit", parse_int(t[1])] }
+  if t[0] == "FLOAT" { take(); return ["lit", parse_float(t[1])] }
+  if t[0] == "STR" { take(); return ["lit", t[1]] }
+  if t[0] == "KW" and t[1] == "true" { take(); return ["lit", true] }
+  if t[0] == "KW" and t[1] == "false" { take(); return ["lit", false] }
+  if t[0] == "ID" or t[0] == "KW" { take(); return ["id", t[1]] }
+  if at("(") {
+    take()
+    val e = parse_expr()
+    expect(")")
+    return e
+  }
+  if at("[") {
+    take()
+    val items = []
+    while not at("]") {
+      items.push(parse_expr())
+      if at(",") { take() }
+    }
+    expect("]")
+    return ["list", items]
+  }
+  if at("{") {
+    take()
+    val ks = []
+    val vs = []
+    while not at("}") {
+      ks.push(parse_expr())
+      expect(":")
+      vs.push(parse_expr())
+      if at(",") { take() }
+    }
+    expect("}")
+    return ["map", ks, vs]
+  }
+  fail("parse error: unexpected token " + t[1])
+  take()
+  return ["lit", NUL]
+}
+
+// ---------------- runtime environment ----------------
+
+fn new_env(parent) {
+  return [parent, NUL, NUL, NUL]
+}
+
+fn env_define(env, name, value) {
+  return env_define_mut(env, name, value, true)
+}
+
+fn env_define_mut(env, name, value, mutable) {
+  if env[1] == NUL {
+    env[1] = []
+    env[2] = []
+    env[3] = []
+  }
+  env[1].push(name)
+  env[2].push(value)
+  env[3].push(mutable)
+  return NUL
+}
+
+fn env_find(env, name) {
+  val names = env[1]
+  if names == NUL { return -1 }
+  var i = 0
+  val n = len(names)
+  while i < n {
+    if names[i] == name { return i }
+    i = i + 1
+  }
+  return -1
+}
+
+fn lookup_opt(env, name) {
+  var e = env
+  while e != NUL {
+    val idx = env_find(e, name)
+    if idx >= 0 { return e[2][idx] }
+    e = e[0]
+  }
+  return NUL
+}
+
+fn env_get(env, name) {
+  var e = env
+  while e != NUL {
+    val idx = env_find(e, name)
+    if idx >= 0 { return e[2][idx] }
+    e = e[0]
+  }
+  fail("runtime error: undefined variable " + name)
+  return NUL
+}
+
+fn env_set(env, name, value) {
+  var e = env
+  while e != NUL {
+    val idx = env_find(e, name)
+    if idx >= 0 {
+      if not e[3][idx] {
+        fail("runtime error: cannot assign to immutable variable " + name)
+      }
+      e[2][idx] = value
+      return NUL
+    }
+    e = e[0]
+  }
+  fail("runtime error: undefined variable " + name)
+  return NUL
+}
+
+// ---------------- evaluator ----------------
+
+fn truthy_val(v) {
+  if v == true { return true }
+  if v == false { return false }
+  if v == NUL { return false }
+  if v == 0 { return false }
+  if is_str(v) { return len(v) > 0 }
+  if is_map(v) { return len(v[1]) > 0 }
+  if is_list(v) { return len(v) > 0 }
+  return true
+}
+
+fn is_str_val(v) {
+  return is_str(v)
+}
+
+// ---------------- objects: map / class / closure helpers ----------------
+
+fn is_map(v) {
+  return is_list(v) and len(v) == 3 and v[0] == "map"
+}
+
+fn is_inst(v) {
+  return is_list(v) and len(v) == 4 and v[0] == "inst"
+}
+
+fn is_class(v) {
+  return is_list(v) and len(v) == 6 and v[0] == "class"
+}
+
+fn is_bound(v) {
+  return is_list(v) and len(v) == 4 and v[0] == "bound"
+}
+
+fn is_super(v) {
+  return is_list(v) and len(v) == 3 and v[0] == "super"
+}
+
+fn map_index(m, k) {
+  val ks = m[1]
+  var i = 0
+  val n = len(ks)
+  while i < n {
+    if ks[i] == k { return i }
+    i = i + 1
+  }
+  return -1
+}
+
+fn map_get(m, k) {
+  val i = map_index(m, k)
+  if i < 0 {
+    fail("runtime error: key not found")
+    return NUL
+  }
+  return m[2][i]
+}
+
+fn map_set(m, k, v) {
+  val i = map_index(m, k)
+  if i >= 0 {
+    m[2][i] = v
+    return NUL
+  }
+  m[1].push(k)
+  m[2].push(v)
+  return NUL
+}
+
+fn class_method_info(cls, name) {
+  var c = cls
+  while c != NUL {
+    val mn = c[4]
+    var i = 0
+    while i < len(mn) {
+      if mn[i] == name { return [c[5][i], c] }
+      i = i + 1
+    }
+    c = c[2]
+  }
+  return NUL
+}
+
+fn class_collect_fields(cls, out) {
+  val p = cls[2]
+  if p != NUL { class_collect_fields(p, out) }
+  val fs = cls[3]
+  var i = 0
+  while i < len(fs) {
+    out.push(fs[i])
+    i = i + 1
+  }
+  return out
+}
+
+fn inst_field_index(obj, name) {
+  val names = obj[2]
+  var i = 0
+  while i < len(names) {
+    if names[i] == name { return i }
+    i = i + 1
+  }
+  return -1
+}
+
+fn inst_set(obj, name, v) {
+  val i = inst_field_index(obj, name)
+  if i < 0 {
+    fail("runtime error: unknown field ." + name)
+    return NUL
+  }
+  obj[3][i] = v
+  return NUL
+}
+
+fn member_get(obj, name) {
+  if is_inst(obj) {
+    val fi = inst_field_index(obj, name)
+    if fi >= 0 { return obj[3][fi] }
+    val info = class_method_info(obj[1], name)
+    if info != NUL { return ["bound", obj, info[0], info[1]] }
+    fail("runtime error: unknown member ." + name)
+    return NUL
+  }
+  fail("runtime error: unknown member ." + name)
+  return NUL
+}
+
+fn call_fn_env(fn, args, self_obj, super_cls) {
+  val fenv = new_env(fn[4])
+  if self_obj != NUL { env_define(fenv, "self", self_obj) }
+  if super_cls != NUL { env_define(fenv, "super", ["super", self_obj, super_cls]) }
+  var i = 0
+  val np = len(fn[2])
+  val na = len(args)
+  while i < np {
+    if i < na { env_define(fenv, fn[2][i], args[i]) }
+    i = i + 1
+  }
+  val r = exec_block(fn[3], fenv)
+  if r != NUL {
+    if r[0] == "ret" { return r[1] }
+  }
+  return NUL
+}
+
+fn call_method_on(obj, mname, args) {
+  val info = class_method_info(obj[1], mname)
+  if info == NUL {
+    fail("runtime error: unknown method ." + mname)
+    return NUL
+  }
+  return call_fn_env(info[0], args, obj, info[1][2])
+}
+
+fn call_super_method(sup, mname, args) {
+  val obj = sup[1]
+  val start = sup[2]
+  if start == NUL {
+    fail("runtime error: no super class")
+    return NUL
+  }
+  val info = class_method_info(start, mname)
+  if info == NUL {
+    fail("runtime error: unknown method ." + mname)
+    return NUL
+  }
+  return call_fn_env(info[0], args, obj, info[1][2])
+}
+
+fn to_str_val(v) {
+  if is_map(v) { return "<map>" }
+  if is_inst(v) { return "<" + v[1][1] + ">" }
+  if is_class(v) { return "<class " + v[1] + ">" }
+  if is_bound(v) { return "<bound method>" }
+  if is_super(v) { return "<super>" }
+  return str(v)
+}
+
+fn add_val(a, b) {
+  if is_str_val(a) and is_str_val(b) { return a + b }
+  if is_str_val(a) or is_str_val(b) { return to_str_val(a) + to_str_val(b) }
+  return a + b
+}
+
+fn join_args(args) {
+  var out = ""
+  var i = 0
+  while i < len(args) {
+    if i > 0 { out = out + " " }
+    out = out + to_str_val(args[i])
+    i = i + 1
+  }
+  return out
+}
+
+fn call_builtin(name, args) {
+  if name == "print" {
+    print(join_args(args))
+    return NUL
+  }
+  if name == "len" {
+    val v = args[0]
+    if is_map(v) { return len(v[1]) }
+    return len(v)
+  }
+  if name == "str" { return to_str_val(args[0]) }
+  if name == "argv" {
+    // host argv() = sys.argv[2:] = [program.lum, user args...] in the
+    // self-host chain; drop index 0 so user programs see the same
+    // argv() semantics as when run directly by the bootstrap host.
+    val full = argv()
+    val out = []
+    var i = 1
+    while i < len(full) {
+      out.push(full[i])
+      i = i + 1
+    }
+    return out
+  }
+  if name == "read_file" {
+    // same pattern as len/str: pass the path as the host builtin's arg
+    return read_file(args[0])
+  }
+  if name == "write_bytes" {
+    // host builtin writes a list of byte values (0-255) to a file
+    return write_bytes(args[0], args[1])
+  }
+  return NUL
+}
+
+fn call_fn(fn, args) {
+  if fn[0] == "builtin" {
+    return call_builtin(fn[1], args)
+  }
+  if fn[0] == "fn" {
+    return call_fn_env(fn, args, NUL, NUL)
+  }
+  if fn[0] == "class" {
+    val names = []
+    class_collect_fields(fn, names)
+    val vals = []
+    var i = 0
+    while i < len(names) {
+      vals.push(NUL)
+      i = i + 1
+    }
+    val obj = ["inst", fn, names, vals]
+    val info = class_method_info(fn, "init")
+    if info != NUL {
+      call_fn_env(info[0], args, obj, info[1][2])
+    }
+    return obj
+  }
+  if fn[0] == "bound" {
+    return call_fn_env(fn[2], args, fn[1], fn[3][2])
+  }
+  fail("runtime error: value is not callable")
+  return NUL
+}
+
+fn exec_block(stmts, env) {
+  var i = 0
+  val n = len(stmts)
+  while i < n {
+    val r = exec_stmt(stmts[i], env)
+    if r != NUL { return r }
+    i = i + 1
+  }
+  return NUL
+}
+
+fn exec_stmt(s, env) {
+  val k = s[0]
+  if k == "if" {
+    if truthy_val(eval_expr(s[1], env)) {
+      return exec_block(s[2], new_env(env))
+    }
+    if s[3] != NUL {
+      return exec_block(s[3], new_env(env))
+    }
+    return NUL
+  }
+  if k == "return" {
+    var v = NUL
+    if s[1] != NUL {
+      v = eval_expr(s[1], env)
+    }
+    return ["ret", v]
+  }
+  if k == "val" {
+    val v = eval_expr(s[2], env)
+    var mutable = true
+    if len(s) > 3 { mutable = s[3] }
+    env_define_mut(env, s[1], v, mutable)
+    return NUL
+  }
+  if k == "expr" {
+    eval_expr(s[1], env)
+    return NUL
+  }
+  if k == "fn" {
+    env_define(env, s[1], ["fn", s[1], s[2], s[3], env])
+    return NUL
+  }
+  if k == "class" {
+    val cname = s[1]
+    var parent = NUL
+    if s[2] != NUL {
+      parent = lookup_opt(env, s[2])
+      if not is_class(parent) {
+        fail("runtime error: parent class not found: " + s[2])
+        parent = NUL
+      }
+    }
+    val mnames = []
+    val mfns = []
+    val ms = s[4]
+    var i = 0
+    while i < len(ms) {
+      val m = ms[i]
+      mnames.push(m[1])
+      mfns.push(["fn", m[1], m[2], m[3], env])
+      i = i + 1
+    }
+    env_define(env, cname, ["class", cname, parent, s[3], mnames, mfns])
+    return NUL
+  }
+  if k == "block" { return exec_block(s[1], env) }
+  if k == "while" {
+    while truthy_val(eval_expr(s[1], env)) {
+      val r = exec_block(s[2], new_env(env))
+      if r != NUL {
+        if r[0] == "brk" { break }
+        if r[0] == "ret" { return r }
+      }
+    }
+    return NUL
+  }
+  if k == "for" {
+    val a = eval_expr(s[2], env)
+    val b = eval_expr(s[3], env)
+    var i = a
+    while i < b {
+      val le = new_env(env)
+      env_define(le, s[1], i)
+      val r = exec_block(s[4], le)
+      if r != NUL {
+        if r[0] == "brk" { break }
+        if r[0] == "ret" { return r }
+      }
+      i = i + 1
+    }
+    return NUL
+  }
+  if k == "for_in" {
+    val items = eval_expr(s[2], env)
+    var seq = items
+    if is_map(items) { seq = items[1] }
+    var i = 0
+    val n = len(seq)
+    while i < n {
+      val le = new_env(env)
+      env_define(le, s[1], seq[i])
+      val r = exec_block(s[3], le)
+      if r != NUL {
+        if r[0] == "brk" { break }
+        if r[0] == "ret" { return r }
+      }
+      i = i + 1
+    }
+    return NUL
+  }
+  if k == "break" { return ["brk"] }
+  if k == "continue" { return ["cont"] }
+  return NUL
+}
+
+fn eval_expr(e, env) {
+  if e == NUL { return NUL }
+  val k = e[0]
+  if k == "bin" {
+    val op = e[1]
+    if op == "&&" {
+      if not truthy_val(eval_expr(e[2], env)) { return false }
+      return truthy_val(eval_expr(e[3], env))
+    }
+    if op == "||" {
+      if truthy_val(eval_expr(e[2], env)) { return true }
+      return truthy_val(eval_expr(e[3], env))
+    }
+    val a = eval_expr(e[2], env)
+    val b = eval_expr(e[3], env)
+    if op == "-" { return a - b }
+    if op == "+" {
+      if is_str(a) or is_str(b) {
+        if is_str(a) and is_str(b) { return a + b }
+        return to_str_val(a) + to_str_val(b)
+      }
+      return a + b
+    }
+    if op == "<" { return a < b }
+    if op == "*" { return a * b }
+    if op == "/" { return a / b }
+    if op == "%" { return a % b }
+    if op == "&" { return a & b }
+    if op == "|" { return a | b }
+    if op == "^" { return a ^ b }
+    if op == "<<" { return a << b }
+    if op == ">>" { return a >> b }
+    if op == "==" { return a == b }
+    if op == "!=" { return a != b }
+    if op == "<=" { return a <= b }
+    if op == ">" { return a > b }
+    if op == ">=" { return a >= b }
+    return NUL
+  }
+  if k == "id" {
+    val name = e[1]
+    var cur = env
+    while cur != NUL {
+      val names = cur[1]
+      if names != NUL {
+        val vals = cur[2]
+        var i = 0
+        val cnt = len(names)
+        while i < cnt {
+          if names[i] == name { return vals[i] }
+          i = i + 1
+        }
+      }
+      cur = cur[0]
+    }
+    fail("runtime error: undefined variable " + name)
+    return NUL
+  }
+  if k == "call" {
+    val f = eval_expr(e[1], env)
+    val ae = e[2]
+    val nc = len(ae)
+    if nc == 0 { return call_fn(f, g_noargs) }
+    if nc == 1 {
+      val args1 = []
+      args1.push(eval_expr(ae[0], env))
+      return call_fn(f, args1)
+    }
+    val args = []
+    var i = 0
+    while i < nc {
+      args.push(eval_expr(ae[i], env))
+      i = i + 1
+    }
+    return call_fn(f, args)
+  }
+  if k == "lit" { return e[1] }
+  if k == "un" {
+    val v = eval_expr(e[2], env)
+    if e[1] == "!" { return not truthy_val(v) }
+    if e[1] == "~" { return ~v }
+    return -v
+  }
+  if k == "list" {
+    val items = e[1]
+    val out = []
+    var i = 0
+    val nl = len(items)
+    while i < nl {
+      out.push(eval_expr(items[i], env))
+      i = i + 1
+    }
+    return out
+  }
+  if k == "map" {
+    val ks = e[1]
+    val vs = e[2]
+    val m = ["map", [], []]
+    var i = 0
+    val n = len(ks)
+    while i < n {
+      map_set(m, eval_expr(ks[i], env), eval_expr(vs[i], env))
+      i = i + 1
+    }
+    return m
+  }
+  if k == "mcall" {
+    val obj = eval_expr(e[1], env)
+    val name = e[2]
+    val ae = e[3]
+    val args = []
+    var i = 0
+    val nm = len(ae)
+    while i < nm {
+      args.push(eval_expr(ae[i], env))
+      i = i + 1
+    }
+    if is_inst(obj) { return call_method_on(obj, name, args) }
+    if is_super(obj) { return call_super_method(obj, name, args) }
+    if is_map(obj) {
+      if name == "has" {
+        if map_index(obj, args[0]) >= 0 { return true }
+        return false
+      }
+      if name == "get" {
+        val gi = map_index(obj, args[0])
+        if gi < 0 { return NUL }
+        return obj[2][gi]
+      }
+      if name == "remove" {
+        val ri = map_index(obj, args[0])
+        if ri < 0 { return false }
+        val nk = []
+        val nv = []
+        var j = 0
+        val rn = len(obj[1])
+        while j < rn {
+          if j != ri {
+            nk.push(obj[1][j])
+            nv.push(obj[2][j])
+          }
+          j = j + 1
+        }
+        obj[1] = nk
+        obj[2] = nv
+        return true
+      }
+      if name == "keys" { return obj[1] }
+      if name == "len" { return len(obj[1]) }
+    }
+    if name == "push" {
+      obj.push(args[0])
+      return NUL
+    }
+    if name == "len" { return len(obj) }
+    fail("runtime error: unknown method ." + name)
+    return NUL
+  }
+  if k == "index" {
+    val obj = eval_expr(e[1], env)
+    val idx = eval_expr(e[2], env)
+    if is_map(obj) { return map_get(obj, idx) }
+    return obj[idx]
+  }
+  if k == "assign" {
+    val t = e[1]
+    val v = eval_expr(e[2], env)
+    if t[0] == "id" {
+      var cur = env
+      var found = false
+      while cur != NUL and not found {
+        val names = cur[1]
+        if names != NUL {
+          var i = 0
+          val cnt = len(names)
+        while i < cnt {
+          if names[i] == t[1] {
+            if not cur[3][i] {
+              fail("runtime error: cannot assign to immutable variable " + t[1])
+            }
+            cur[2][i] = v
+            found = true
+            break
+            }
+            i = i + 1
+          }
+        }
+        cur = cur[0]
+      }
+      if not found {
+        fail("runtime error: undefined variable " + t[1])
+      }
+      return v
+    }
+    if t[0] == "index" {
+      val obj = eval_expr(t[1], env)
+      val idx = eval_expr(t[2], env)
+      if is_map(obj) {
+        map_set(obj, idx, v)
+      } else {
+        obj[idx] = v
+      }
+      return v
+    }
+    if t[0] == "member" {
+      val obj = eval_expr(t[1], env)
+      if is_inst(obj) {
+        inst_set(obj, t[2], v)
+      } else {
+        fail("runtime error: cannot assign member on non-instance")
+      }
+      return v
+    }
+    return v
+  }
+  if k == "member" {
+    val obj = eval_expr(e[1], env)
+    return member_get(obj, e[2])
+  }
+  return NUL
+}
+
+// ---------------- driver ----------------
+
+fn run_program(prog) {
+  g_env = new_env(NUL)
+  env_define(g_env, "print", ["builtin", "print"])
+  env_define(g_env, "len", ["builtin", "len"])
+  env_define(g_env, "str", ["builtin", "str"])
+  env_define(g_env, "argv", ["builtin", "argv"])
+  env_define(g_env, "read_file", ["builtin", "read_file"])
+  env_define(g_env, "write_bytes", ["builtin", "write_bytes"])
+  exec_block(prog[1], g_env)
+  val main_fn = lookup_opt(g_env, "main")
+  if main_fn != NUL {
+    call_fn(main_fn, [])
+  }
+  return NUL
+}
+
+fn main() {
+  val files = argv()
+  if len(files) < 1 {
+    print("usage: python lumono_interp.py lumono_self.lum <program.lum>")
+    return NUL
+  }
+  val src = read_file(files[0])
+  val toks = lex(src)
+  g_toks = toks
+  g_pos = 0
+  val prog = parse_program()
+  run_program(prog)
+  return NUL
+}

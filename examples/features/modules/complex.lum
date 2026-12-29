@@ -1,0 +1,8 @@
+import { add_three, LIMIT } from "./advanced.lum"
+import "./lib.lum" as m
+fn main() {
+  print(add_three(1, 2, 3))
+  print(LIMIT)
+  val b = m.Box(5)
+  print(b.doubled())
+}

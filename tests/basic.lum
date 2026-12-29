@@ -1,0 +1,19 @@
+fn fib(n) {
+  if n < 2 { return n }
+  return fib(n - 1) + fib(n - 2)
+}
+fn main() {
+  print(fib(10))
+  var s = 0
+  for i in 1..5 { s = s + i }
+  print(s)
+  val xs = [1, 2, 3]
+  var t = 0
+  for x in xs { t = t + x }
+  print(t, len(xs), xs[0])
+  val s2 = "ab" + "cd"
+  print(s2, len(s2), s2[1])
+  var i = 0
+  while i < 3 { i = i + 1 }
+  print(i)
+}

@@ -1,0 +1,8 @@
+class Box {
+  value: int
+  init(value: int) { self.value = value }
+}
+
+fn main() {
+  val b: Box = Box()
+}

@@ -1,0 +1,9 @@
+fn plus_zero(x) { return x + 0 }
+fn times_one(x) { return x * 1 }
+fn roundtrip(x) {
+  var y = x
+  return y
+}
+fn main() {
+  print(plus_zero(5), times_one(7), roundtrip(11))
+}

@@ -1,0 +1,19 @@
+fn bad_exists(): int {
+  val a = file_exists([])
+  val b = file_exists({})
+  return a + b
+}
+
+fn bad_read(): string {
+  val r = read_file([1, "x"])
+  return r
+}
+
+fn bad_write(): int {
+  write_text_raw({}, [1, "a"])
+  return 0
+}
+
+fn main() {
+  print(7)
+}

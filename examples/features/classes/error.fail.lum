@@ -1,0 +1,8 @@
+class Box {
+  v: int
+  init() { self.v = 1 }
+}
+fn main() {
+  val b = Box()
+  print(b.missing)
+}

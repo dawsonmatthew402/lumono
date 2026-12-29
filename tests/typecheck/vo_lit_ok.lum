@@ -1,0 +1,29 @@
+import { Result, Error, ok, err, value_or, map_ok } from "../../lib/result.lum"
+
+fn cb_dyn(x) {
+  if x > 100 { return "s" }
+  return x
+}
+
+fn unann(r, fb) {
+  return value_or(r, fb)
+}
+
+fn good(r: Result<int,Error>, rl: Result<list<int>,Error>, rm: Result<map<string,int>,Error>): int {
+  val a: int = value_or(r, 7)
+  val b: list<int> = value_or(rl, [1, 2, 3])
+  val c: list<int> = value_or(rl, [])
+  val d: map<string,int> = value_or(rm, {"x": 1})
+  val e: map<string,int> = value_or(rm, {})
+  return a + b[0] + len(c) + len(d) + len(e)
+}
+
+fn main() {
+  val e: Result<int,Error> = err("e", "m")
+  val rl: Result<list<int>,Error> = err("e", "m")
+  val rm: Result<map<string,int>,Error> = err("e", "m")
+  val w = map_ok(e, cb_dyn)
+  print(good(e, rl, rm))
+  value_or(w, [1, "wild"])
+  unann(e, {"u": "ok"})
+}

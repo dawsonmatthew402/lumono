@@ -1,0 +1,7 @@
+fn main() {
+  val xs: []int = [1, 2]
+  xs.push("bad")
+  val m: map<string,int> = {"a": 1}
+  m.get(1)
+  m.has(true)
+}

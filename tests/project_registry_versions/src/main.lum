@@ -1,0 +1,2 @@
+import { marker } from "mathlib/src/mathlib.lum"
+fn main() { print(marker()) }

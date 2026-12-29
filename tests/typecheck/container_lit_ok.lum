@@ -1,0 +1,50 @@
+var g_ok: []int = [1, 2]
+val g_empty: map<string,int> = {}
+val g_nested: list<list<int>> = [[1, 2], [3], []]
+
+fn take(xs: []int): int { return xs[0] }
+fn take_map(m: map<string,list<int>>): int { return len(m["a"]) }
+fn dyn_param(x) { print(len(x)); return }
+
+class Box {
+  v: int
+  init(v: int) { self.v = v }
+  fn set(xs: []int): void {
+    self.v = xs[0]
+    return
+  }
+}
+
+fn make_list(): list<int> {
+  return []
+}
+
+fn void_ok(): void {
+  return
+}
+
+fn unannotated_fn(x, xs) {
+  take(x)
+  var local = [1, "two"]
+  local = [3, "four"]
+  for item in local { print(item) }
+  return "dynamic"
+}
+
+fn main(): int {
+  val xs: []int = [1, 2]
+  val ys: list<list<int>> = [[1, 2], [3], []]
+  val m: map<string,list<int>> = {"a": [1, 2], "b": []}
+  val empty_list: []int = []
+  val empty_map: map<string,int> = {}
+  var asg: []int = [1]
+  asg = [4, 5]
+  take([7, 8])
+  val b = Box(3)
+  b.set([9, 10])
+  dyn_param([1, "two"])
+  unannotated_fn(xs, [1, "two"])
+  void_ok()
+  print(take(xs) + take_map(m) + b.v + make_list().len())
+  return 0
+}

@@ -1,0 +1,12 @@
+class Base {
+  fn get(): int { return 1 }
+}
+
+class Child: Base {
+  fn bad(): string { return super.get() }
+}
+
+fn main() {
+  val c: Child = Child()
+  print(c.bad())
+}

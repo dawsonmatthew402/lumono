@@ -1,0 +1,13 @@
+fn main() {
+  val s = "x"
+  if false { val a = s.foo }
+  val xs = [1, 2]
+  if false { val a = xs.foo }
+  val m = {1: 2}
+  if false { val a = m.foo }
+  val n = 1
+  if false { val a = n.foo }
+  val b = true
+  if false { val a = b.foo }
+  print(1)
+}

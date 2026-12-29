@@ -1,0 +1,13 @@
+fn main() {
+  val xs = [1, 2]
+  if false { xs.missing() }
+  val m = {1: 2}
+  if false { m.missing() }
+  val s = "x"
+  if false { s.missing() }
+  val n = 1
+  if false { n.missing() }
+  val b = true
+  if false { b.missing() }
+  print(len(xs))
+}

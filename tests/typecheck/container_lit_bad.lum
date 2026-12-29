@@ -1,0 +1,35 @@
+val g_bad: []int = [7, "g"]
+fn take(xs: []int): int { return xs[0] }
+class Box {
+  v: int
+  init(items: []int) { self.v = items[0] }
+  fn set(xs: []int) { self.v = xs[0] }
+}
+fn bad_ret(): list<int> {
+  return [1, "r"]
+}
+fn void_val(): void {
+  return 42
+}
+fn bare_ret(): string {
+  return
+}
+fn dyn_arg(u, xs: []int): int {
+  take(u)
+  return 0
+}
+fn main() {
+  val xs: []int = [1, "bad"]
+  val ys: list<list<int>> = [[1], ["a"]]
+  val m: map<string,int> = {"a": 1, "b": "two"}
+  val m2: map<string,int> = {"ok": 1, 2: 3}
+  take([10, "x"])
+  val b = Box([0])
+  Box([2, "c"])
+  b.set([3, "m"])
+  var asg: []int = []
+  asg = [4, "z"]
+  val nested: list<list<int>> = [[1]]
+  nested[0] = [5, "n"]
+  print(bad_ret().len() + void_val() + len(bare_ret()))
+}

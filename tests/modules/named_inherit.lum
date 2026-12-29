@@ -1,0 +1,9 @@
+import { Box } from "./mathutil.lum"
+class Child: Box {
+  fn quadrupled() { return self.value * 4 }
+}
+fn main() {
+  val c = Child(3)
+  print(c.doubled())
+  print(c.quadrupled())
+}

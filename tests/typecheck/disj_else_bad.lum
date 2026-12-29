@@ -1,0 +1,30 @@
+import { Result, Error, ok, err, is_ok, is_err } from "../../lib/result.lum"
+
+fn f1(r: Result<int,Error>, s: Result<int,Error>): int {
+  if r.ok or s.ok { return 1 } else {
+    val b1: string = r.value
+    val b2: string = s.value
+    return 0
+  }
+}
+
+fn f2(s: Result<int,Error>, u: Result<int,Error>, t: Result<int,Error>): int {
+  if (s.ok and u.ok) or is_ok(t) { return 1 } else {
+    val ctrl: string = s.value
+    val b3: string = t.value
+    return 0
+  }
+}
+
+fn f3(r: Result<int,Error>, u: Result<int,Error>): int {
+  if r.ok or is_err(u) { return 1 } else {
+    val b4: string = r.value
+    val b5: string = u.value
+    return 0
+  }
+}
+
+fn main() {
+  val e: Result<int,Error> = err("e", "m")
+  print(f1(e, e) + f2(e, e, e) + f3(e, e))
+}

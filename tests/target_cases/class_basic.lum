@@ -1,0 +1,22 @@
+class Point {
+  x: int
+  y: int
+  init(x: int, y: int) { self.x = x; self.y = y }
+  fn sum() { return self.x + self.y }
+}
+class Point3: Point {
+  z: int
+  init(x: int, y: int, z: int) { super.init(x, y); self.z = z }
+  fn sum() { return super.sum() + self.z }
+}
+fn main() {
+  val p = Point(1, 2)
+  print(p.x, p.y, p.sum())
+  val q = Point3(1, 2, 3)
+  print(q.x, q.y, q.z, q.sum())
+  val m = p.sum
+  print(m())
+  q.x = 10
+  print(q.x, q.y, q.sum())
+  print(p.sum())
+}

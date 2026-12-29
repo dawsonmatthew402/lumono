@@ -1,0 +1,56 @@
+class Bad {
+  n: int
+  init(v: int) {
+    self.n = v
+    return 99
+  }
+  fn void_val(): void {
+    return 5
+  }
+  fn int_bare(): int {
+    return
+  }
+  bare_void(): void {
+    return "x"
+  }
+  bare_int(): int {
+    return
+  }
+  fn wrong_type(): string {
+    return 1
+  }
+}
+class CtorInit {
+  v: int
+  fn init(v: int) {
+    return self
+  }
+}
+class CtorVoid {
+  v: int
+  init(v: int): void {
+    return v
+  }
+}
+class CtorIntBare {
+  v: int
+  init(v: int): int {
+    return
+  }
+}
+class Legacy {
+  n: int
+  init(n: int) {
+    if n == 0 { return }
+    self.n = n
+  }
+  fn get() {
+    return self.n
+  }
+  fn stop() { return }
+}
+fn main() {
+  val b = Bad(1)
+  val l = Legacy(0)
+  print(l.get() + b.n)
+}

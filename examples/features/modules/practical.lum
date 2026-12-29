@@ -1,0 +1,6 @@
+import "./lib.lum" as lib
+fn main() {
+  print(lib.add(lib.BASE, 4))
+  val b = lib.Box(6)
+  print(b.doubled())
+}

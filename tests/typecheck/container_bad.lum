@@ -1,0 +1,5 @@
+fn main() {
+  var xs: []int = ["a"]
+  var m: map<string,int> = {"k": "v"}
+  print(1)
+}

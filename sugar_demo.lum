@@ -1,0 +1,35 @@
+fn fib(n) {
+  if n < 2 { return n }
+  return fib(n - 1) + fib(n - 2)
+}
+
+fn main() {
+  // 复合赋值
+  var s = 0
+  for i in 1..6 {
+    s += i
+  }
+  // 字符串插值(可放任意表达式)
+  val name = "Lumono"
+  print("sum=${s} ${name}! fib(10)=${fib(10)}")
+
+  // for-in 遍历列表(数值区间仍用 a..b)
+  val arr = ["a", "b", "c"]
+  for x in arr {
+    print("x=${x}")
+  }
+
+  // elif 链
+  val n = 2
+  var r = ""
+  if n == 1 { r = "one" } elif n == 2 { r = "two" } else { r = "other" }
+  print("n=${r}")
+
+  // \${ 输出字面量
+  print("literal \${ok}")
+
+  // 索引复合赋值
+  val a = [1, 2, 3]
+  a[0] += 10
+  print("a[0]=${a[0]}")
+}

@@ -1,0 +1,8 @@
+export fn add(a, b) { return a + b }
+export val BASE = 10
+export class Box {
+  value: int
+  init(value: int) { self.value = value }
+  fn doubled() { return self.value * 2 }
+}
+fn secret() { return 99 }

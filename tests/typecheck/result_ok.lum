@@ -1,0 +1,21 @@
+import { Result, Error, ok, err, is_ok, value_or, map_ok, and_then } from "../../lib/result.lum"
+
+fn double_ok(x: int): Result<int,string> { return ok(x * 2) }
+fn strlen_ok(s: string): Result<int,string> { return ok(len(s)) }
+
+fn main() {
+  val a: Result<int,string> = ok(42)
+  val v: int = value_or(a, 0)
+  if a.ok { print(v) }
+  fn inc_local(x: int): int { return x + 1 }
+  val m: Result<int,string> = map_ok(a, inc_local)
+  print(value_or(m, 0))
+  val c: Result<int,string> = and_then(a, double_ok)
+  print(value_or(c, 0))
+  val e: Result<int,Error> = err("io.not_found", "missing")
+  if not is_ok(e) { print(error_code_of(e)) }
+  val via_param = strlen_ok("abcd")
+  print(value_or(via_param, -1))
+}
+
+fn error_code_of(r: Result<int,Error>): string { return r.error.code }

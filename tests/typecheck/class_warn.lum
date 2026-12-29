@@ -1,0 +1,4 @@
+class Bad {
+  fn value(): int { return "oops" }
+}
+fn main() { print(1) }

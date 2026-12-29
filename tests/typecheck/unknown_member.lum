@@ -1,0 +1,14 @@
+class Box {
+  value: int
+  init(value: int) { self.value = value }
+  fn get() { return self.value }
+}
+
+fn main() {
+  val b = Box(1)
+  val f = b.get
+  if false {
+    b.missing = 2
+  }
+  print(b.value)
+}

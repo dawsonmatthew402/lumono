@@ -1,0 +1,15 @@
+fn sum(xs: list<list<int>>) {
+  var t = 0
+  for row in xs {
+    for v in row { t = t + v }
+  }
+  return t
+}
+fn main() {
+  val m: map<string,list<int>> = {"a": [1, 2], "b": [3]}
+  val xs: list<list<int>> = [[1, 2], [3, 4]]
+  print(sum(xs))
+  print(m["a"][1] + m["b"][0])
+  val ys: list<int>=[5, 6]
+  print(ys[0] + ys[1])
+}

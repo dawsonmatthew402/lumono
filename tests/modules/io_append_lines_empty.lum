@@ -1,0 +1,23 @@
+import { write_text, read_text, append_lines, append_lines_ok } from "../../lib/io.lum"
+
+fn main() {
+  val f1 = "tests/_build/io_ale_plain.txt"
+  val f2 = "tests/_build/io_ale_nl.txt"
+  val f3 = "tests/_build/io_ale_new.txt"
+  val f4 = "tests/_build/io_ale_empty.txt"
+  val bad = "tests/_build/no_such_dir_io_ale9/out.txt"
+  write_text(f1, "abc")
+  write_text(f2, "a\n")
+  write_text(f4, "")
+  val r1 = append_lines(f1, [])
+  print(r1.ok, read_text(f1).value == "abc", read_text(f1).value)
+  val r2 = append_lines(f2, [])
+  print(r2.ok, read_text(f2).value == "a\n")
+  val r3 = append_lines(f3, [])
+  print(r3.ok, file_exists(f3) == 1, read_text(f3).value == "")
+  print(append_lines_ok(f4, []), read_text(f4).value == "")
+  print(append_lines_ok(f1, ["b", "c"]), read_text(f1).value == "abc\nb\nc")
+  print(append_lines_ok(f2, ["x"]), read_text(f2).value == "a\nx")
+  val rb = append_lines(bad, [])
+  print(rb.ok, rb.error.code, rb.error.message == bad, append_lines_ok(bad, []), append_lines_ok(bad, ["x"]))
+}
