@@ -9,6 +9,9 @@ on:
 jobs:
   windows:
     runs-on: windows-latest
+    env:
+      PYTHONUTF8: "1"
+      PYTHONIOENCODING: "utf-8"
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -22,9 +25,9 @@ jobs:
         shell: pwsh
         run: |
           # Lumono's compiler tests emit and execute hundreds of tiny unsigned PE
-          # binaries on the fly; exclude the ephemeral runner workspace/temp dirs
-          # to prevent Defender WinError 225 heuristic false positives.
-          Add-MpPreference -ExclusionPath "${{ github.workspace }}", "${{ runner.temp }}"
+          # binaries on the fly; exclude ephemeral runner dirs to prevent WinError 225.
+          $dirs = @("${{ github.workspace }}", "${{ runner.temp }}", $env:TEMP, $env:TMP) | Where-Object { $_ } | Select-Object -Unique
+          Add-MpPreference -ExclusionPath $dirs
 
       - name: Verify self-host byte-identical fixed point
         shell: pwsh
@@ -42,19 +45,23 @@ jobs:
       - name: Run regression test suite
         shell: pwsh
         run: |
-          $log = Join-Path $env:RUNNER_TEMP "run_tests.log"
-          python tests\run_tests.py *>&1 | Tee-Object -FilePath $log
-          $rc = $LASTEXITCODE
-          $tail = Get-Content $log | Select-Object -Last 25
-          $fails = Get-Content $log | Select-String -Pattern '^FAIL|Traceback|Error:' | Select-Object -Last 30
-          "### Windows Regression Suite (exit $rc)" >> $env:GITHUB_STEP_SUMMARY
-          '```text' >> $env:GITHUB_STEP_SUMMARY
-          if ($fails) {
-            $fails | ForEach-Object { $_.Line } >> $env:GITHUB_STEP_SUMMARY
-          }
-          $tail >> $env:GITHUB_STEP_SUMMARY
-          '```' >> $env:GITHUB_STEP_SUMMARY
-          exit $rc
+          python -c '
+          import os, subprocess, sys
+          p = subprocess.run([sys.executable, "tests/run_tests.py"], capture_output=True, text=True, encoding="utf-8", errors="replace")
+          out = (p.stdout or "") + (p.stderr or "")
+          sys.stdout.write(out)
+          lines = out.splitlines()
+          summary = os.environ.get("GITHUB_STEP_SUMMARY")
+          if summary:
+              with open(summary, "a", encoding="utf-8") as f:
+                  f.write(f"### Windows Regression Suite (exit {p.returncode})\n\n```text\n")
+                  f.write("\n".join(lines[-40:]) + "\n```\n")
+          if p.returncode != 0:
+              bad = [l for l in lines if l.startswith("FAIL") or "Error" in l or "Traceback" in l or "File \"" in l][-12:]
+              msg = " | ".join(bad) if bad else " | ".join(lines[-8:])
+              print(f"::error title=run_tests.py failed (exit {p.returncode})::{msg[:900]}")
+          sys.exit(p.returncode)
+          '
 
       - name: Run runnable feature examples
         run: python tests\run_examples.py
