@@ -18,6 +18,14 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Exclude ephemeral CI build directories from Windows Defender
+        shell: pwsh
+        run: |
+          # Lumono's compiler tests emit and execute hundreds of tiny unsigned PE
+          # binaries on the fly; exclude the ephemeral runner workspace/temp dirs
+          # to prevent Defender WinError 225 heuristic false positives.
+          Add-MpPreference -ExclusionPath "${{ github.workspace }}", "${{ runner.temp }}"
+
       - name: Verify self-host byte-identical fixed point
         shell: pwsh
         run: |
@@ -32,7 +40,21 @@ jobs:
           }
 
       - name: Run regression test suite
-        run: python tests\run_tests.py
+        shell: pwsh
+        run: |
+          $log = Join-Path $env:RUNNER_TEMP "run_tests.log"
+          python tests\run_tests.py *>&1 | Tee-Object -FilePath $log
+          $rc = $LASTEXITCODE
+          $tail = Get-Content $log | Select-Object -Last 25
+          $fails = Get-Content $log | Select-String -Pattern '^FAIL|Traceback|Error:' | Select-Object -Last 30
+          "### Windows Regression Suite (exit $rc)" >> $env:GITHUB_STEP_SUMMARY
+          '```text' >> $env:GITHUB_STEP_SUMMARY
+          if ($fails) {
+            $fails | ForEach-Object { $_.Line } >> $env:GITHUB_STEP_SUMMARY
+          }
+          $tail >> $env:GITHUB_STEP_SUMMARY
+          '```' >> $env:GITHUB_STEP_SUMMARY
+          exit $rc
 
       - name: Run runnable feature examples
         run: python tests\run_examples.py
