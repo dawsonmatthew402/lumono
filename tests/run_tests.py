@@ -14988,7 +14988,7 @@ def main():
             print("PASS tooling: installer copy/reinstall/compile/uninstall")
             passed += 1
         else:
-            print(f"FAIL tooling installer: install={installer.returncode} examples={first_install_examples} reinstall={getattr(reinstaller, 'returncode', None)} rebuild_clean={reinstall_clean} installed_ok={installed_ok} verify_ok={verify_ok} uninstaller={getattr(uninstaller, 'returncode', None)}")
+            print(f"FAIL tooling installer: install={installer.returncode} examples={first_install_examples} reinstall={getattr(reinstaller, 'returncode', None)} rebuild_clean={reinstall_clean} installed_ok={installed_ok} verify_ok={verify_ok} uninstaller={getattr(uninstaller, 'returncode', None)} out={(norm(installer.stdout) + norm(installer.stderr))[-400:]!r}")
             failed += 1
         if install_dir.exists():
             shutil.rmtree(install_dir)
@@ -15026,106 +15026,121 @@ def main():
         t52_k1.write_bytes(b"outside-secret")
         t52_k2.write_bytes(b"outside-secret-2")
         t52_mf1_path = t52_inst1 / "install_manifest.json"
-        t52_mf1 = t52_json.loads(t52_mf1_path.read_text(encoding="utf-8-sig"))
-        t52_flags_safe = (t52_mf1.get("association_registered") is False and t52_mf1.get("added_to_path") is False)
-        t52_bad_rel1 = "../inst_evil/keep.txt"
-        t52_bad_rel2 = "sub/../../inst_evil/keep2.txt"
-        t52_mf1["files"] = list(t52_mf1["files"]) + [t52_bad_rel1, t52_bad_rel2, "C:\\Windows\\win.ini"]
-        t52_mf1["files_sha256"][t52_bad_rel1] = t52_hashlib.sha256(b"outside-secret").hexdigest()
-        t52_mf1["files_sha256"][t52_bad_rel2] = t52_hashlib.sha256(b"outside-secret-2").hexdigest()
-        t52_mf1_path.write_text(t52_json.dumps(t52_mf1), encoding="utf-8")
-        t52_v1 = t52_verify(t52_inst1) if t52_c1.returncode == 0 else None
-        t52_v1_txt = (norm(t52_v1.stdout) + norm(t52_v1.stderr)) if t52_v1 is not None else ""
-        t52_u1 = t52_uninstall(t52_inst1) if t52_v1 is not None else None
-        if (
-            t52_c1.returncode == 0 and t52_flags_safe
-            and t52_v1 is not None and t52_v1.returncode == 1
-            and "UNSAFE ../inst_evil/keep.txt" in t52_v1_txt and "UNSAFE sub/../../inst_evil/keep2.txt" in t52_v1_txt
-            and "MISMATCH" not in t52_v1_txt and "Traceback" not in t52_v1_txt
-            and t52_u1 is not None and t52_u1.returncode == 0
-            and t52_k1.read_bytes() == b"outside-secret" and t52_k2.read_bytes() == b"outside-secret-2"
-            and not (t52_inst1 / "lumoc.exe").exists()
-        ):
-            print("PASS tooling: installer/uninstaller manifest path containment rejects sibling-prefix and rooted escapes")
-            passed += 1
-        else:
-            print(f"FAIL installer containment: c1={t52_c1.returncode} flags={t52_flags_safe} v1={getattr(t52_v1, 'returncode', None)} v1out={t52_v1_txt[-500:]!r} u1={getattr(t52_u1, 'returncode', None)} k1={t52_k1.exists()} k2={t52_k2.exists()}")
+        if not t52_mf1_path.exists():
+            print(f"FAIL installer containment: install failed c1={t52_c1.returncode} out={(norm(t52_c1.stdout) + norm(t52_c1.stderr))[-400:]!r}")
             failed += 1
-        clean_t52()
+            clean_t52()
+        else:
+            t52_mf1 = t52_json.loads(t52_mf1_path.read_text(encoding="utf-8-sig"))
+            t52_flags_safe = (t52_mf1.get("association_registered") is False and t52_mf1.get("added_to_path") is False)
+            t52_bad_rel1 = "../inst_evil/keep.txt"
+            t52_bad_rel2 = "sub/../../inst_evil/keep2.txt"
+            t52_mf1["files"] = list(t52_mf1["files"]) + [t52_bad_rel1, t52_bad_rel2, "C:\\Windows\\win.ini"]
+            t52_mf1["files_sha256"][t52_bad_rel1] = t52_hashlib.sha256(b"outside-secret").hexdigest()
+            t52_mf1["files_sha256"][t52_bad_rel2] = t52_hashlib.sha256(b"outside-secret-2").hexdigest()
+            t52_mf1_path.write_text(t52_json.dumps(t52_mf1), encoding="utf-8")
+            t52_v1 = t52_verify(t52_inst1) if t52_c1.returncode == 0 else None
+            t52_v1_txt = (norm(t52_v1.stdout) + norm(t52_v1.stderr)) if t52_v1 is not None else ""
+            t52_u1 = t52_uninstall(t52_inst1) if t52_v1 is not None else None
+            if (
+                t52_c1.returncode == 0 and t52_flags_safe
+                and t52_v1 is not None and t52_v1.returncode == 1
+                and "UNSAFE ../inst_evil/keep.txt" in t52_v1_txt and "UNSAFE sub/../../inst_evil/keep2.txt" in t52_v1_txt
+                and "MISMATCH" not in t52_v1_txt and "Traceback" not in t52_v1_txt
+                and t52_u1 is not None and t52_u1.returncode == 0
+                and t52_k1.read_bytes() == b"outside-secret" and t52_k2.read_bytes() == b"outside-secret-2"
+                and not (t52_inst1 / "lumoc.exe").exists()
+            ):
+                print("PASS tooling: installer/uninstaller manifest path containment rejects sibling-prefix and rooted escapes")
+                passed += 1
+            else:
+                print(f"FAIL installer containment: c1={t52_c1.returncode} flags={t52_flags_safe} v1={getattr(t52_v1, 'returncode', None)} v1out={t52_v1_txt[-500:]!r} u1={getattr(t52_u1, 'returncode', None)} k1={t52_k1.exists()} k2={t52_k2.exists()}")
+                failed += 1
+            clean_t52()
 
         # Group 2: -Verify tamper/missing/bad-hash/empty-table/malformed-JSON and clean uninstall
         t52_c2, t52_inst2, _t52_evil2 = t52_prep("g2")
-        t52_v2_clean1 = t52_verify(t52_inst2)
-        t52_rt_lum = t52_inst2 / "runtime.lum"
-        t52_rt_orig = t52_rt_lum.read_bytes()
-        t52_rt_lum.write_bytes(t52_rt_orig + b"\n")
-        t52_v2_tamper = t52_verify(t52_inst2)
-        t52_rt_lum.write_bytes(t52_rt_orig)
-        t52_v2_restored = t52_verify(t52_inst2)
-        t52_cmd_file = t52_inst2 / "lumono.cmd"
-        t52_cmd_orig = t52_cmd_file.read_bytes()
-        t52_cmd_file.unlink()
-        t52_v2_missing = t52_verify(t52_inst2)
-        t52_cmd_file.write_bytes(t52_cmd_orig)
-        t52_mf2_path = t52_inst2 / "install_manifest.json"
-        t52_mf2_raw = t52_mf2_path.read_bytes()
-        t52_mf2 = t52_json.loads(t52_mf2_raw.decode("utf-8-sig"))
-        t52_mf2["files_sha256"]["runtime.lum"] = "not-a-64-hex-hash"
-        t52_mf2_path.write_text(t52_json.dumps(t52_mf2), encoding="utf-8")
-        t52_v2_badhash = t52_verify(t52_inst2)
-        t52_mf2["files_sha256"] = {}
-        t52_mf2_path.write_text(t52_json.dumps(t52_mf2), encoding="utf-8")
-        t52_v2_empty = t52_verify(t52_inst2)
-        t52_mf2_path.write_bytes(b"{ not valid json")
-        t52_v2_badjson = t52_verify(t52_inst2)
-        t52_u2_badjson = t52_uninstall(t52_inst2)
-        t52_mf2_path.write_bytes(t52_mf2_raw)
-        t52_v2_final = t52_verify(t52_inst2)
-        t52_u2_clean = t52_uninstall(t52_inst2)
-        t52_out2 = lambda r: (norm(r.stdout) + norm(r.stderr))
-        if (
-            t52_c2.returncode == 0
-            and t52_v2_clean1.returncode == 0 and "Verified" in t52_out2(t52_v2_clean1)
-            and t52_v2_tamper.returncode == 1 and "MISMATCH runtime.lum" in t52_out2(t52_v2_tamper)
-            and t52_v2_restored.returncode == 0
-            and t52_v2_missing.returncode == 1 and "MISSING lumono.cmd" in t52_out2(t52_v2_missing)
-            and t52_v2_badhash.returncode == 1 and "BADHASH runtime.lum" in t52_out2(t52_v2_badhash)
-            and t52_v2_empty.returncode == 1
-            and t52_v2_badjson.returncode == 1 and "verify error" in t52_out2(t52_v2_badjson) and "Traceback" not in t52_out2(t52_v2_badjson)
-            and t52_u2_badjson.returncode == 1 and "uninstall error" in t52_out2(t52_u2_badjson)
-            and t52_v2_final.returncode == 0 and t52_u2_clean.returncode == 0 and not t52_inst2.exists()
-        ):
-            print("PASS tooling: installer -Verify tamper/missing/bad-hash/empty/JSON checks and safe uninstall")
-            passed += 1
-        else:
-            print(f"FAIL installer verify hardening: rcs={[x.returncode for x in (t52_v2_clean1, t52_v2_tamper, t52_v2_restored, t52_v2_missing, t52_v2_badhash, t52_v2_empty, t52_v2_badjson, t52_u2_badjson, t52_v2_final, t52_u2_clean)]} badhash={t52_out2(t52_v2_badhash)[-300:]!r} missing={t52_out2(t52_v2_missing)[-300:]!r}")
+        if t52_c2.returncode != 0 or not (t52_inst2 / "install_manifest.json").exists():
+            print(f"FAIL installer verify hardening: install failed c2={t52_c2.returncode} out={(norm(t52_c2.stdout) + norm(t52_c2.stderr))[-400:]!r}")
             failed += 1
-        clean_t52()
+            clean_t52()
+        else:
+            t52_v2_clean1 = t52_verify(t52_inst2)
+            t52_rt_lum = t52_inst2 / "runtime.lum"
+            t52_rt_orig = t52_rt_lum.read_bytes()
+            t52_rt_lum.write_bytes(t52_rt_orig + b"\n")
+            t52_v2_tamper = t52_verify(t52_inst2)
+            t52_rt_lum.write_bytes(t52_rt_orig)
+            t52_v2_restored = t52_verify(t52_inst2)
+            t52_cmd_file = t52_inst2 / "lumono.cmd"
+            t52_cmd_orig = t52_cmd_file.read_bytes()
+            t52_cmd_file.unlink()
+            t52_v2_missing = t52_verify(t52_inst2)
+            t52_cmd_file.write_bytes(t52_cmd_orig)
+            t52_mf2_path = t52_inst2 / "install_manifest.json"
+            t52_mf2_raw = t52_mf2_path.read_bytes()
+            t52_mf2 = t52_json.loads(t52_mf2_raw.decode("utf-8-sig"))
+            t52_mf2["files_sha256"]["runtime.lum"] = "not-a-64-hex-hash"
+            t52_mf2_path.write_text(t52_json.dumps(t52_mf2), encoding="utf-8")
+            t52_v2_badhash = t52_verify(t52_inst2)
+            t52_mf2["files_sha256"] = {}
+            t52_mf2_path.write_text(t52_json.dumps(t52_mf2), encoding="utf-8")
+            t52_v2_empty = t52_verify(t52_inst2)
+            t52_mf2_path.write_bytes(b"{ not valid json")
+            t52_v2_badjson = t52_verify(t52_inst2)
+            t52_u2_badjson = t52_uninstall(t52_inst2)
+            t52_mf2_path.write_bytes(t52_mf2_raw)
+            t52_v2_final = t52_verify(t52_inst2)
+            t52_u2_clean = t52_uninstall(t52_inst2)
+            t52_out2 = lambda r: (norm(r.stdout) + norm(r.stderr))
+            if (
+                t52_c2.returncode == 0
+                and t52_v2_clean1.returncode == 0 and "Verified" in t52_out2(t52_v2_clean1)
+                and t52_v2_tamper.returncode == 1 and "MISMATCH runtime.lum" in t52_out2(t52_v2_tamper)
+                and t52_v2_restored.returncode == 0
+                and t52_v2_missing.returncode == 1 and "MISSING lumono.cmd" in t52_out2(t52_v2_missing)
+                and t52_v2_badhash.returncode == 1 and "BADHASH runtime.lum" in t52_out2(t52_v2_badhash)
+                and t52_v2_empty.returncode == 1
+                and t52_v2_badjson.returncode == 1 and "verify error" in t52_out2(t52_v2_badjson) and "Traceback" not in t52_out2(t52_v2_badjson)
+                and t52_u2_badjson.returncode == 1 and "uninstall error" in t52_out2(t52_u2_badjson)
+                and t52_v2_final.returncode == 0 and t52_u2_clean.returncode == 0 and not t52_inst2.exists()
+            ):
+                print("PASS tooling: installer -Verify tamper/missing/bad-hash/empty/JSON checks and safe uninstall")
+                passed += 1
+            else:
+                print(f"FAIL installer verify hardening: rcs={[x.returncode for x in (t52_v2_clean1, t52_v2_tamper, t52_v2_restored, t52_v2_missing, t52_v2_badhash, t52_v2_empty, t52_v2_badjson, t52_u2_badjson, t52_v2_final, t52_u2_clean)]} badhash={t52_out2(t52_v2_badhash)[-300:]!r} missing={t52_out2(t52_v2_missing)[-300:]!r}")
+                failed += 1
+            clean_t52()
 
         # Group 3: old-manifest cleanup during reinstall cannot delete sibling-prefix files
         t52_c3, t52_inst3, t52_evil3 = t52_prep("g3")
         t52_k3 = t52_evil3 / "keep.txt"
         t52_k3.write_bytes(b"keep-during-reinstall")
         t52_mf3_path = t52_inst3 / "install_manifest.json"
-        t52_mf3 = t52_json.loads(t52_mf3_path.read_text(encoding="utf-8-sig"))
-        t52_mf3["files"] = list(t52_mf3["files"]) + ["../inst_evil/keep.txt", "..\\inst_evil\\keep.txt", ".."]
-        t52_mf3_path.write_text(t52_json.dumps(t52_mf3), encoding="utf-8")
-        t52_reinst3 = t52_do_install(t52_inst3) if t52_c3.returncode == 0 else None
-        t52_v3_after = t52_verify(t52_inst3)
-        t52_lumoc_before_u3 = (t52_inst3 / "lumoc.exe").exists()
-        t52_u3_after = t52_uninstall(t52_inst3)
-        if (
-            t52_c3.returncode == 0 and t52_reinst3 is not None and t52_reinst3.returncode == 0
-            and t52_k3.read_bytes() == b"keep-during-reinstall"
-            and t52_lumoc_before_u3
-            and t52_v3_after.returncode == 0 and t52_u3_after.returncode == 0
-        ):
-            print("PASS tooling: reinstall old-manifest cleanup skips out-of-root manifest entries")
-            passed += 1
-        else:
-            print(f"FAIL installer reinstall containment: c3={t52_c3.returncode} reinst={getattr(t52_reinst3, 'returncode', None)} v3={getattr(t52_v3_after, 'returncode', None)} u3={getattr(t52_u3_after, 'returncode', None)}")
+        if t52_c3.returncode != 0 or not t52_mf3_path.exists():
+            print(f"FAIL installer reinstall containment: install failed c3={t52_c3.returncode} out={(norm(t52_c3.stdout) + norm(t52_c3.stderr))[-400:]!r}")
             failed += 1
-        clean_t52()
+            clean_t52()
+        else:
+            t52_mf3 = t52_json.loads(t52_mf3_path.read_text(encoding="utf-8-sig"))
+            t52_mf3["files"] = list(t52_mf3["files"]) + ["../inst_evil/keep.txt", "..\\inst_evil\\keep.txt", ".."]
+            t52_mf3_path.write_text(t52_json.dumps(t52_mf3), encoding="utf-8")
+            t52_reinst3 = t52_do_install(t52_inst3) if t52_c3.returncode == 0 else None
+            t52_v3_after = t52_verify(t52_inst3)
+            t52_lumoc_before_u3 = (t52_inst3 / "lumoc.exe").exists()
+            t52_u3_after = t52_uninstall(t52_inst3)
+            if (
+                t52_c3.returncode == 0 and t52_reinst3 is not None and t52_reinst3.returncode == 0
+                and t52_k3.read_bytes() == b"keep-during-reinstall"
+                and t52_lumoc_before_u3
+                and t52_v3_after.returncode == 0 and t52_u3_after.returncode == 0
+            ):
+                print("PASS tooling: reinstall old-manifest cleanup skips out-of-root manifest entries")
+                passed += 1
+            else:
+                print(f"FAIL installer reinstall containment: c3={t52_c3.returncode} reinst={getattr(t52_reinst3, 'returncode', None)} v3={getattr(t52_v3_after, 'returncode', None)} u3={getattr(t52_u3_after, 'returncode', None)}")
+                failed += 1
+            clean_t52()
 
         grow_prog = BUILD / "gc_heap_grow_64mb.lum"
         grow_exe = BUILD / "gc_heap_grow_64mb.exe"
