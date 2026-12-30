@@ -1,0 +1,15 @@
+.git
+.github
+dist
+android
+android-tester
+tests
+benchmarks
+templates
+__pycache__
+*.pyc
+*.exe
+*.dll
+*.so
+*.apk
+*.obj

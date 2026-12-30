@@ -51,6 +51,14 @@ python3 lumono_interp.py lumono_self.lum hello_world.lum
 python3 lumono_interp.py lumono_self.lum selfhost_demo.lum
 ```
 
+Or run the published GitHub Packages container image directly:
+
+```bash
+docker run --rm ghcr.io/dawsonmatthew402/lumono:latest
+```
+
+Prebuilt Windows x64 release archives (`lumono-<version>-windows-x64.zip` + `SHA256SUMS.txt`) are published on [GitHub Releases](https://github.com/dawsonmatthew402/lumono/releases).
+
 *(Note: `lumono_self.lum` supports functions, classes, closures, maps, lists, and strings, but does not yet load `import` modules, `interface`, or generic `<T>` declarations; those run on the `lumoc` compiler path.)*
 
 ### Cross-target compilation (Windows host)

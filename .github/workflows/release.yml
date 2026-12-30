@@ -7,12 +7,13 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release tag to create or update (e.g. v0.1.0-preview)"
+        description: "Release tag to create or update (e.g. v0.1.1-preview)"
         required: true
         type: string
 
 permissions:
   contents: write
+  packages: write
 
 jobs:
   release-windows-x64:
@@ -25,6 +26,12 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+
+      - name: Exclude ephemeral build directories from Windows Defender
+        shell: pwsh
+        run: |
+          $dirs = @("${{ github.workspace }}", "${{ runner.temp }}", $env:TEMP, $env:TMP) | Where-Object { $_ } | Select-Object -Unique
+          Add-MpPreference -ExclusionPath $dirs
 
       - name: Resolve tag and version
         id: meta
@@ -85,12 +92,18 @@ jobs:
           ### Highlights
           - **Byte-identical self-hosting fixed point**: ``lumoc.exe`` ($lumocBytes bytes) compiles ``lumoc.lum`` + ``runtime.lum`` to itself byte-for-byte.
           - **6 native targets**: ``windows-x64`` (full language, PE32+ EXE & C-ABI DLL), plus phase-1 subset on ``windows-x86``, ``linux-x64``, ``linux-arm64``, ``android-x64``, and ``android-arm64``.
-          - **Verified baseline**: 486 regression tests, 44 runnable feature examples, reusable templates, and pure-Python cross-platform interpreter support.
+          - **Verified baseline**: 486 regression tests, 44 runnable feature examples, reusable templates, and pure-Python cross-platform interpreter support (all green on GitHub Actions CI).
+          - **Updated in this package**: includes ``ACKNOWLEDGMENTS.txt``, complete ``.out`` example/template fixtures, and ``install_lumono.ps1`` .NET SHA-256 compatibility across PowerShell 5.1 and PowerShell 7.
 
           ### Quick Install (Windows x64)
           1. Download and extract ``lumono-$ver-windows-x64.zip``.
           2. Double-click ``Install-Lumono.cmd`` (per-user install to ``%LOCALAPPDATA%\Programs\Lumono``, no administrator rights required; adds user PATH, registers ``.lum``, includes examples, and verifies SHA-256 checksums).
           3. Open a new terminal and run ``lumoc.exe --targets``.
+
+          ### Container Package (GitHub Packages / GHCR)
+          ``````bash
+          docker run --rm ghcr.io/${{ github.repository }}:$ver
+          ``````
 
           ### Checksums & Unsigned Binary Notice
           This preview release is **not** signed with a commercial Authenticode code-signing certificate, so Windows SmartScreen may show an "Unknown publisher" warning. You can verify integrity independently:
@@ -115,3 +128,46 @@ jobs:
           }
           gh @ghArgs
           if ($LASTEXITCODE -ne 0) { throw "gh release create failed" }
+
+  publish-package:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Resolve image metadata
+        id: meta
+        run: |
+          TAG="${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}"
+          VER="${TAG#v}"
+          IMAGE="ghcr.io/$(echo "${{ github.repository }}" | tr '[:upper:]' '[:lower:]')"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "version=${VER}" >> "$GITHUB_OUTPUT"
+          echo "image=${IMAGE}" >> "$GITHUB_OUTPUT"
+          echo "Image: ${IMAGE}:${VER}"
+
+      - name: Build and smoke-test container package
+        run: |
+          IMAGE="${{ steps.meta.outputs.image }}"
+          VER="${{ steps.meta.outputs.version }}"
+          docker build \
+            --build-arg "VERSION=${VER}" \
+            -t "${IMAGE}:${VER}" \
+            -t "${IMAGE}:latest" \
+            .
+          docker run --rm "${IMAGE}:${VER}" /opt/lumono/hello_world.lum
+          docker run --rm "${IMAGE}:${VER}"
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Push container package to GitHub Packages
+        run: |
+          IMAGE="${{ steps.meta.outputs.image }}"
+          VER="${{ steps.meta.outputs.version }}"
+          docker push "${IMAGE}:${VER}"
+          docker push "${IMAGE}:latest"
