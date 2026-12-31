@@ -88,6 +88,7 @@ var g_shared = false
 var g_jni = ""
 var g_need_list_dirs = false
 var g_need_file_exists = false
+var g_need_ffi = false
 var g_dll_mode = 0
 var g_image_base = 5368709120
 var g_win_export_off = 0
@@ -1782,7 +1783,7 @@ val ASCII = " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`
 fn char_code(c) {
   if len(c) != 1 { return 63 }
   val b = __load8(c, 16)
-  if b >= 32 and b <= 126 { return b }
+  if (b >= 32 and b <= 126) or b >= 128 { return b }
   if b == 10 or b == 9 { return b }
   return 63
 }
@@ -1791,7 +1792,7 @@ fn push_sec_str(s) {
   val n = len(s)
   while i < n {
     val b = __load8(s, 16 + i)
-    if b >= 32 and b <= 126 { ce(b) }
+    if (b >= 32 and b <= 126) or b >= 128 { ce(b) }
     elif b == 10 or b == 9 { ce(b) }
     else { ce(63) }
     i = i + 1
@@ -3000,6 +3001,11 @@ fn is_intrinsic(name) {
   if name == "__os_rename" { return true }
   if name == "__os_delete" { return true }
   if name == "__os_list_dirs" { return true }
+  if name == "__untag" { return true }
+  if name == "__tag_int" { return true }
+  if name == "__ffi_load" { return true }
+  if name == "__ffi_sym" { return true }
+  if name == "__ffi_call" { return true }
   if name == "__exit" { return true }
   if name == "__raw_add" { return true }
   if name == "__raw_lt" { return true }
@@ -3079,6 +3085,22 @@ fn gen_intrinsic(name, args) {
   } elif name == "__os_list_dirs" {
     g_need_list_dirs = true
     emit_call_aligned("RT_LIST_DIRS")
+  } elif name == "__untag" {
+    ce(72); ce(209); ce(249)
+    ce(72); ce(137); ce(200)
+  } elif name == "__tag_int" {
+    ce(72); ce(137); ce(200)
+    ce(72); ce(209); ce(224)
+    ce(72); ce(131); ce(200); ce(1)
+  } elif name == "__ffi_load" {
+    g_need_ffi = true
+    emit_call_aligned("RT_FFI_LOAD")
+  } elif name == "__ffi_sym" {
+    g_need_ffi = true
+    emit_call_aligned("RT_FFI_SYM")
+  } elif name == "__ffi_call" {
+    g_need_ffi = true
+    emit_call_aligned("RT_FFI_CALL")
   } elif name == "__exit" {
     ce(72); ce(209); ce(249)
     if g_pend % 2 == 1 { ce(72); ce(131); ce(236); ce(8) }
@@ -4397,6 +4419,41 @@ fn emit_runtime() {
   ce(72); ce(131); ce(196); ce(56)
   ce(195)
   }
+
+  // ---- Dynamic Win32 FFI (LoadLibraryA / GetProcAddress / 10-arg x64 C-ABI call) ----
+  if g_need_ffi {
+  set_label("RT_FFI_LOAD")
+  ce(72); ce(131); ce(236); ce(40)
+  emit_call_iat("IAT_LOADLIB")
+  ce(72); ce(131); ce(196); ce(40)
+  ce(195)
+
+  set_label("RT_FFI_SYM")
+  ce(72); ce(131); ce(236); ce(40)
+  emit_call_iat("IAT_GETPROC")
+  ce(72); ce(131); ce(196); ce(40)
+  ce(195)
+
+  set_label("RT_FFI_CALL")
+  ce(83)
+  ce(72); ce(131); ce(236); ce(80)
+  ce(72); ce(137); ce(203)
+  ce(73); ce(137); ce(210)
+  ce(73); ce(139); ce(66); ce(32); ce(72); ce(137); ce(68); ce(36); ce(32)
+  ce(73); ce(139); ce(66); ce(40); ce(72); ce(137); ce(68); ce(36); ce(40)
+  ce(73); ce(139); ce(66); ce(48); ce(72); ce(137); ce(68); ce(36); ce(48)
+  ce(73); ce(139); ce(66); ce(56); ce(72); ce(137); ce(68); ce(36); ce(56)
+  ce(73); ce(139); ce(66); ce(64); ce(72); ce(137); ce(68); ce(36); ce(64)
+  ce(73); ce(139); ce(66); ce(72); ce(72); ce(137); ce(68); ce(36); ce(72)
+  ce(73); ce(139); ce(10)
+  ce(73); ce(139); ce(82); ce(8)
+  ce(77); ce(139); ce(66); ce(16)
+  ce(77); ce(139); ce(74); ce(24)
+  ce(255); ce(211)
+  ce(72); ce(131); ce(196); ce(80)
+  ce(91)
+  ce(195)
+  }
 }
 
 // ---------------- data layout ----------------
@@ -4511,6 +4568,12 @@ fn lay_data() {
     set_label("IAT15"); c8(0)
     set_label("IAT16"); c8(0)
   }
+  var iat_ffi_off = 0
+  if g_need_ffi {
+    iat_ffi_off = len(sec)
+    set_label("IAT_LOADLIB"); c8(0)
+    set_label("IAT_GETPROC"); c8(0)
+  }
   c8(0)
 
   set_label("NEWLINE")
@@ -4560,6 +4623,12 @@ fn lay_data() {
     ilt14 = len(sec); c8(0)
     ilt15 = len(sec); c8(0)
     ilt16 = len(sec); c8(0)
+  }
+  var ilt_loadlib = 0
+  var ilt_getproc = 0
+  if g_need_ffi {
+    ilt_loadlib = len(sec); c8(0)
+    ilt_getproc = len(sec); c8(0)
   }
   c8(0)
 
@@ -4630,6 +4699,16 @@ fn lay_data() {
     c2(0); push_sec_cstr("FindClose")
     while len(sec) % 2 != 0 { ce(0) }
   }
+  var hn_loadlib = 0
+  var hn_getproc = 0
+  if g_need_ffi {
+    hn_loadlib = len(sec)
+    c2(0); push_sec_cstr("LoadLibraryA")
+    while len(sec) % 2 != 0 { ce(0) }
+    hn_getproc = len(sec)
+    c2(0); push_sec_cstr("GetProcAddress")
+    while len(sec) % 2 != 0 { ce(0) }
+  }
   val dll_pos = len(sec)
   push_sec_cstr("KERNEL32.DLL")
 
@@ -4668,6 +4747,12 @@ fn lay_data() {
     sec_patch8(ilt14, 4096 + hn14)
     sec_patch8(ilt15, 4096 + hn15)
     sec_patch8(ilt16, 4096 + hn16)
+  }
+  if g_need_ffi {
+    sec_patch8(iat_ffi_off, 4096 + hn_loadlib)
+    sec_patch8(iat_ffi_off + 8, 4096 + hn_getproc)
+    sec_patch8(ilt_loadlib, 4096 + hn_loadlib)
+    sec_patch8(ilt_getproc, 4096 + hn_getproc)
   }
   sec_patch4(name_field, 4096 + dll_pos)
   if g_dll_mode != 0 {
@@ -5125,7 +5210,8 @@ fn build_pe(raw_size, image_size) {
   ddir(0, 0); ddir(0, 0); ddir(0, 0); ddir(0, 0)
   ddir(0, 0); ddir(0, 0)
   var iat_dir_sz = 120
-  if g_need_list_dirs { iat_dir_sz = 144 }
+  if g_need_list_dirs { iat_dir_sz = iat_dir_sz + 24 }
+  if g_need_ffi { iat_dir_sz = iat_dir_sz + 16 }
   ddir(4096 + g_iat_off, iat_dir_sz)
   ddir(0, 0); ddir(0, 0); ddir(0, 0)
 

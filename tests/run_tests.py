@@ -16354,11 +16354,11 @@ fn main() {
         and t89_ra is not None and t89_ra.returncode == 0 and norm(t89_ra.stdout) == t89_want
         and hashlib.sha256(t89_ea.read_bytes()).hexdigest() == hashlib.sha256(t89_eb.read_bytes()).hexdigest()
         and t89_cn.returncode == 0 and t89_rn is not None and t89_rn.returncode == 0
-        and norm(t89_rn.stdout) == "x??y\n"
+        and norm(t89_rn.stdout) == "x\u00e9y\n"
         and t89_bsha == "ece7fc315dbd73e8dda68b7dd7b1c2658b6a85dc4720975fdddab02c190a6a0d"
     )
     if t89_ok1:
-        print("PASS lay_data: L/S-prefixed fns, ASCII/tab/newline/non-ASCII fallback, --time parity and basic.lum SHA unchanged")
+        print("PASS lay_data: L/S-prefixed fns, ASCII/tab/newline/UTF-8 preservation, --time parity and basic.lum SHA unchanged")
         passed += 1
     else:
         print(f"FAIL Task 89 runtime parity: ca={t89_ca.returncode} ra={norm(getattr(t89_ra, 'stdout', ''))!r} "
